@@ -53,6 +53,10 @@ generation internals.
 `ContributionInputBatch` groups these inputs with `total_amount`, metadata, and
 contract-backed constraints.
 
+Metadata is resolver context, not a scoring input. `AllocationPipeline` strips
+batch and participant metadata before utility-function building and allocation
+so metadata cannot act as a hidden scoring channel.
+
 Explicit exclusions:
 
 - no quality score or quality weight
