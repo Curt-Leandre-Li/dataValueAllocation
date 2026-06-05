@@ -35,3 +35,28 @@ class BaseParticipantResolver(ABC):
         request: ParticipantResolutionRequest,
     ) -> ParticipantResolutionResult:
         """Resolve the participants to be used during allocation."""
+
+
+class ParticipantInputResolver(BaseParticipantResolver):
+    """Resolve allocation participants directly from prepared contribution inputs."""
+
+    def resolve(
+        self,
+        request: ParticipantResolutionRequest,
+    ) -> ParticipantResolutionResult:
+        participants = tuple(
+            AllocationParticipant(
+                participant_id=participant_input.participant_id,
+                participant_display_name=participant_input.participant_display_name,
+            )
+            for participant_input in request.contribution_inputs
+        )
+        _validate_participant_ids(tuple(participant.participant_id for participant in participants))
+        return ParticipantResolutionResult(participants=participants)
+
+
+def _validate_participant_ids(participant_ids: tuple[str, ...]) -> None:
+    if any(not participant_id.strip() for participant_id in participant_ids):
+        raise ValueError("participant_id is required.")
+    if len(set(participant_ids)) != len(participant_ids):
+        raise ValueError("participant_id values must be unique.")

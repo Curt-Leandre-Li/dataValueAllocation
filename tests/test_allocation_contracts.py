@@ -246,12 +246,12 @@ def test_pipeline_and_allocator_skeletons_support_minimal_instantiation() -> Non
     assert pipeline is not None
 
 
-def test_shapley_allocator_methods_are_declared_but_not_implemented() -> None:
+def test_shapley_allocator_is_concrete_allocation_backend() -> None:
     allocator = ShapleyAllocator()
 
-    try:
-        allocator.allocate(ShapleyAllocationInput())
-    except NotImplementedError:
-        pass
-    else:
-        raise AssertionError("allocate() should remain unimplemented in the skeleton.")
+    result = allocator.allocate(
+        ShapleyAllocationInput(utility_function=StaticUtilityFunction(0.0))
+    )
+
+    assert isinstance(result, AllocationResult)
+    assert result.participant_results == ()

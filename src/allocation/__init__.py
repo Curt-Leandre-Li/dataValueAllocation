@@ -8,13 +8,20 @@ from allocation.contribution_inputs import (
 from allocation.participant_resolver import (
     AllocationParticipant,
     BaseParticipantResolver,
+    ParticipantInputResolver,
     ParticipantResolutionRequest,
     ParticipantResolutionResult,
 )
 from allocation.shapley_allocator import ShapleyAllocationInput, ShapleyAllocator
-from allocation.utility_function import CoalitionUtilityFunction, UtilityFunctionBuilder
+from allocation.utility_function import (
+    AdditiveModelUtilityFunction,
+    CoalitionUtilityFunction,
+    ModelUtilityFunctionBuilder,
+    UtilityFunctionBuilder,
+)
 
 __all__ = [
+    "AdditiveModelUtilityFunction",
     "AllocationInput",
     "AllocationOutput",
     "AllocationParticipant",
@@ -24,8 +31,10 @@ __all__ = [
     "BaseParticipantResolver",
     "CoalitionUtilityFunction",
     "ContributionInputBatch",
+    "ModelUtilityFunctionBuilder",
     "ParticipantAllocationResult",
     "ParticipantContributionInput",
+    "ParticipantInputResolver",
     "ParticipantResolutionRequest",
     "ParticipantResolutionResult",
     "ShapleyAllocationInput",
