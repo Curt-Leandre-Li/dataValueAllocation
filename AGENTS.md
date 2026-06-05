@@ -13,6 +13,7 @@ The current stable implementation includes:
 
 - `src/allocation/`: prepared allocation contracts, participant resolution, model utility construction, Shapley allocation, and allocation result contracts.
 - `src/token_weighting/`: medical field token representation, deterministic rule-based token weighting, participant-level aggregation, and adapter output into allocation inputs.
+- `src/reporting/`: local MVP-facing artifacts built from public allocation results.
 
 Stable path:
 
@@ -30,6 +31,7 @@ Stable packages:
 ```text
 src/allocation/
 src/token_weighting/
+src/reporting/
 ```
 
 Do not break the current allocation contract.
@@ -41,12 +43,15 @@ Allowed implementation areas:
 ```text
 src/allocation/
 src/token_weighting/
+src/reporting/
 tests/test_allocation*.py
 tests/test_shapley_allocator.py
 tests/test_token_weighting*.py
+tests/test_reporting*.py
 docs/allocation*.md
 docs/presentation/*.md
 docs/token_weighting*.md
+docs/reporting*.md
 ```
 
 Allowed purpose:
@@ -59,6 +64,7 @@ medical field token representation
 deterministic rule-based token weighting
 participant-level token weight aggregation
 conversion into existing allocation contribution inputs
+local reporting artifacts from public AllocationResult outputs
 tests and concise documentation
 
 ## Explicitly forbidden scope
@@ -232,6 +238,24 @@ model_utility_score or equivalent contribution signal
 metadata
 constraints
 
+## Reporting module target
+
+Reporting starts from the public `AllocationResult` only. It writes local
+MVP-facing artifacts and must not read allocation internals, contribution input
+batches, ingestion state, pricing, valuation, MAR/compliance-cap logic,
+database state, deployment state, or frontend state.
+
+Required reporting artifacts:
+
+```text
+metrics.json
+run_summary.json
+source_level_allocation.csv
+demo_summary_report.md
+```
+
+Reporting must not generate `mar_adjustment.csv`.
+
 ## Tests required
 
 Add tests covering:
@@ -248,6 +272,7 @@ infectious disease or general clinical gives routine lab fields reasonable weigh
 participant-level aggregation works
 generated contribution inputs are compatible with AllocationPipeline
 metadata does not affect scores as a hidden scoring channel
+reporting artifacts are deterministic and consume only AllocationResult
 no pricing, valuation, frontend, database, auth, deployment, MAR, external API, BERT, or LLM imports are introduced
 
 Preferred test files:
@@ -258,6 +283,7 @@ tests/test_shapley_allocator.py
 tests/test_token_weighting_rules.py
 tests/test_token_weighting_aggregation.py
 tests/test_token_weighting_allocation_adapter.py
+tests/test_reporting_artifacts.py
 
 ## Documentation required
 
@@ -266,6 +292,7 @@ Keep concise markdown documentation for:
 ```text
 docs/allocation_mvp_contracts.md
 docs/token_weighting_contract.md
+docs/reporting_contract.md
 docs/presentation/*.md
 ```
 
@@ -278,6 +305,7 @@ rules are deterministic and auditable
 the module feeds the existing allocation pipeline
 allocation consumes prepared inputs, not raw uploads
 metadata is not a scoring channel
+reporting consumes public AllocationResult only
 
 ## Commands
 
