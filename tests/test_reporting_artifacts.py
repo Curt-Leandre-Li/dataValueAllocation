@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT / "src"
@@ -13,7 +15,12 @@ SRC_DIR = ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from allocation.allocation_pipeline import AllocationPipeline
 from allocation.allocation_result import AllocationResult, ParticipantAllocationResult
+from allocation.contribution_inputs import ContributionInputBatch
+from allocation.participant_resolver import ParticipantInputResolver
+from allocation.shapley_allocator import ShapleyAllocator
+from allocation.utility_function import ModelUtilityFunctionBuilder
 from reporting import (
     AllocationArtifactPaths,
     build_metrics,
@@ -22,6 +29,9 @@ from reporting import (
     render_demo_summary_report,
     write_allocation_artifacts,
 )
+from shuyuan_metering.adapter import weighted_shuyuan_to_contribution_input_batch
+from shuyuan_metering.rules import weight_medical_shuyuans
+from shuyuan_metering.schemas import MedicalFieldShuyuan
 
 
 def sample_allocation_result() -> AllocationResult:
@@ -45,6 +55,88 @@ def sample_allocation_result() -> AllocationResult:
         ),
         total_allocated_amount=100.0,
         diagnostics={"normalization": "complete"},
+    )
+
+
+def test_full_mvp_path_writes_reporting_artifacts(tmp_path: Path) -> None:
+    expected_total_amount = 120.0
+    weighted_shuyuan = weight_medical_shuyuans(
+        (
+            MedicalFieldShuyuan(
+                shuyuan_id="source-alpha-lab",
+                canonical_name="routine_lab_measurement",
+                raw_field_name="routine lab measurement",
+                medical_domain="general_clinical",
+                participant_id="source-alpha",
+                sample_count=6,
+            ),
+            MedicalFieldShuyuan(
+                shuyuan_id="source-beta-lab",
+                canonical_name="routine_lab_result",
+                raw_field_name="routine lab result",
+                medical_domain="general_clinical",
+                participant_id="source-beta",
+                sample_count=4,
+            ),
+        )
+    )
+    prepared_batch = weighted_shuyuan_to_contribution_input_batch(
+        weighted_shuyuan,
+        participant_display_names={
+            "source-alpha": "Source Alpha",
+            "source-beta": "Source Beta",
+        },
+    )
+    allocation_input = ContributionInputBatch(
+        participant_inputs=prepared_batch.participant_inputs,
+        total_amount=expected_total_amount,
+    )
+    pipeline = AllocationPipeline(
+        participant_resolver=ParticipantInputResolver(),
+        utility_function_builder=ModelUtilityFunctionBuilder(),
+        allocator=ShapleyAllocator(),
+    )
+
+    allocation_result = pipeline.run(allocation_input)
+    paths = write_allocation_artifacts(
+        allocation_result,
+        tmp_path,
+        run_id="smoke-run",
+        scenario="smoke",
+    )
+
+    assert isinstance(allocation_result, AllocationResult)
+    assert allocation_result.total_allocated_amount == pytest.approx(
+        expected_total_amount
+    )
+    assert {path.name for path in tmp_path.iterdir()} == {
+        "metrics.json",
+        "run_summary.json",
+        "source_level_allocation.csv",
+        "demo_summary_report.md",
+    }
+    assert not (tmp_path / "mar_adjustment.csv").exists()
+    assert json.loads(paths.metrics_json.read_text(encoding="utf-8"))[
+        "total_allocated_amount"
+    ] == pytest.approx(expected_total_amount)
+
+    with paths.source_level_allocation_csv.open(encoding="utf-8", newline="") as csv_file:
+        rows = tuple(csv.DictReader(csv_file))
+
+    assert rows
+    assert set(rows[0]) == {
+        "participant_id",
+        "participant_display_name",
+        "raw_contribution",
+        "normalized_share",
+        "allocated_amount",
+    }
+    assert [row["participant_id"] for row in rows] == [
+        "source-alpha",
+        "source-beta",
+    ]
+    assert sum(float(row["allocated_amount"]) for row in rows) == pytest.approx(
+        expected_total_amount
     )
 
 
@@ -196,6 +288,7 @@ def test_reporting_source_does_not_import_forbidden_modules() -> None:
         "openai",
         "pricing",
         "requests",
+        "shuyuan_metering",
         "token_weighting",
         "valuation",
     }
