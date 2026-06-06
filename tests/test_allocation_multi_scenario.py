@@ -94,3 +94,41 @@ def test_multi_scheme_applicable_results_conserve_distributable_pool() -> None:
         assert sum(
             allocation.allocated_amount for allocation in scheme_result.allocations
         ) == Decimal("120.00")
+
+
+def test_multi_scheme_shapley_uses_explicit_marginal_inputs_only() -> None:
+    result = run_allocation_simulation(
+        AllocationSimulationRequest(
+            participant_inputs=(
+                participant("a", 999.0),
+                participant("b", 999.0),
+                participant("c", 999.0),
+            ),
+            total_amount=Decimal("300000"),
+            schemes=(
+                AllocationScheme(
+                    scheme_id="shapley",
+                    scheme_name="Shapley",
+                    allocator_type="shapley",
+                    marginal_contributions={
+                        "a": Decimal("24"),
+                        "b": Decimal("18"),
+                        "c": Decimal("13"),
+                    },
+                    assumptions=("uses explicit field-level marginal estimates",),
+                ),
+            ),
+        )
+    )
+
+    shapley = result.scheme_results[0]
+    by_id = {allocation.participant_id: allocation for allocation in shapley.allocations}
+
+    assert shapley.status == "applicable"
+    assert shapley.total_allocated == Decimal("300000.0000000000000000000000")
+    assert by_id["a"].raw_contribution == Decimal("24")
+    assert by_id["b"].raw_contribution == Decimal("18")
+    assert by_id["c"].raw_contribution == Decimal("13")
+    assert sum(allocation.allocated_amount for allocation in shapley.allocations) == (
+        Decimal("300000.0000000000000000000000")
+    )

@@ -6,6 +6,8 @@ platform without turning the current workflow into a one-off demo script.
 This document is partial relative to the authoritative PRD. The current stable
 `AllocationPipeline` path is a prepared-input allocation contract, not a claim
 that PRD-complete allocation simulation and final formal allocation are done.
+The pipeline's default Shapley-style backend path is retained only as
+legacy/prepared-utility compatibility.
 
 ## Current Execution Path
 
@@ -103,6 +105,11 @@ current MVP Shuyuan formula and must not regain independent implementation.
 Reporting and future frontend code should consume this output, not allocator
 internals.
 
+Default `AllocationPipeline` results produced through `ShapleyAllocator` are
+diagnosed as `legacy_prepared_utility_allocation`. They are not PRD-facing
+Shapley simulation results and must not be presented as final signed contract
+splits.
+
 ## Allocation Simulation Contract
 
 `src/allocation/simulation.py` adds side-by-side simulation without changing the
@@ -128,6 +135,14 @@ as the final signed contract split.
 Contract-ratio allocation is a separate simulation scheme. Final formal
 allocation may include negotiation results, authorization scope, fixed service
 fees, floors, caps, and manual calibration.
+
+If `AllocationPipeline` is used for PRD-facing Shapley semantics, callers must
+set `prd_shapley_semantics=True` and provide
+`ContributionInputBatch.constraints["shapley_input_source"] =
+"field_level_model_contribution_estimate"`. Without that explicit source, the
+pipeline returns input-insufficient / `not_applicable` diagnostics and no
+participant allocation rows. Generic participant-level `model_utility_score`
+alone is not enough to fabricate PRD-facing Shapley.
 
 Metadata remains trace context only and must never become a hidden scoring
 channel.

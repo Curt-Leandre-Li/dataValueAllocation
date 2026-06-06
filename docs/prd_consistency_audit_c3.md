@@ -59,6 +59,12 @@ When those inputs are missing, output must be input-insufficient /
 not_applicable rather than fabricated from generic participant-level utility
 scores.
 
+C3b update: `ShapleySimulationAllocator` has PRD-facing conditional semantics.
+The legacy `AllocationPipeline` prepared-utility path is documented and
+diagnosed as legacy compatibility. `AllocationPipeline(prd_shapley_semantics=True)`
+requires an explicit field-level model contribution input source and otherwise
+returns not_applicable/input-insufficient diagnostics.
+
 ## Formula Status
 
 The PRD formula is:
@@ -124,4 +130,3 @@ must report only validation commands actually run in the current C3 phase.
 - C3d: quality factor mapping disclosure.
 - C3e: PRD-formal reporting alignment.
 - C3f: demo UI validation / commit decision.
-

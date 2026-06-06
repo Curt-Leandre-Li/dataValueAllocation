@@ -12,7 +12,11 @@ SRC_DIR = ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from allocation.allocation_pipeline import AllocationPipeline
+from allocation.allocation_pipeline import (
+    PRD_SHAPLEY_FIELD_LEVEL_INPUT_SOURCE,
+    PRD_SHAPLEY_INPUT_SOURCE_KEY,
+    AllocationPipeline,
+)
 from allocation.contribution_inputs import (
     ContributionInputBatch,
     ParticipantContributionInput,
@@ -23,6 +27,7 @@ from allocation.participant_resolver import (
     ParticipantResolutionRequest,
 )
 from allocation.shapley_allocator import ShapleyAllocator
+from allocation.simulation import WeightedContributionAllocator
 from allocation.utility_function import (
     AdditiveModelUtilityFunction,
     ModelUtilityFunctionBuilder,
@@ -187,3 +192,92 @@ def test_shuyuan_metering_feeds_real_allocation_pipeline_components() -> None:
     assert by_id["participant-2"].normalized_share == pytest.approx(
         weighted_shuyuan[1].shuyuan_weight / total_weight
     )
+
+
+def test_pipeline_prd_shapley_semantics_rejects_generic_utility_inputs() -> None:
+    pipeline = AllocationPipeline(
+        participant_resolver=ParticipantInputResolver(),
+        utility_function_builder=ModelUtilityFunctionBuilder(),
+        allocator=ShapleyAllocator(),
+        prd_shapley_semantics=True,
+    )
+    allocation_input = ContributionInputBatch(
+        participant_inputs=(
+            contribution_input("participant-1", 2.0),
+            contribution_input("participant-2", 6.0),
+        ),
+        total_amount=80.0,
+    )
+
+    result = pipeline.run(allocation_input)
+
+    assert result.participant_results == ()
+    assert result.total_allocated_amount == 0.0
+    assert result.diagnostics["status"] == "not_applicable"
+    assert result.diagnostics["input_status"] == "input_insufficient"
+    assert "field-level model contribution estimate inputs" in (
+        result.diagnostics["not_applicable_reason"]
+    )
+
+
+def test_pipeline_prd_shapley_semantics_accepts_explicit_field_level_source() -> None:
+    pipeline = AllocationPipeline(
+        participant_resolver=ParticipantInputResolver(),
+        utility_function_builder=ModelUtilityFunctionBuilder(),
+        allocator=ShapleyAllocator(),
+        prd_shapley_semantics=True,
+    )
+    allocation_input = ContributionInputBatch(
+        participant_inputs=(
+            contribution_input("participant-1", 2.0),
+            contribution_input("participant-2", 6.0),
+        ),
+        total_amount=80.0,
+        constraints={
+            PRD_SHAPLEY_INPUT_SOURCE_KEY: PRD_SHAPLEY_FIELD_LEVEL_INPUT_SOURCE,
+        },
+    )
+
+    result = pipeline.run(allocation_input)
+
+    assert result.total_allocated_amount == pytest.approx(80.0)
+    assert result.diagnostics["pipeline_semantics"] == "prd_shapley_simulation"
+    assert (
+        result.diagnostics["shapley_input_source"]
+        == PRD_SHAPLEY_FIELD_LEVEL_INPUT_SOURCE
+    )
+
+
+def test_shuyuan_metering_adapter_feeds_weighted_allocation_without_shapley() -> None:
+    weighted_shuyuan = weight_medical_shuyuans(
+        (
+            medical_shuyuan(
+                "shuyuan-1",
+                "tumor_gene_mutation_status",
+                "oncology",
+                "participant-1",
+            ),
+            medical_shuyuan(
+                "shuyuan-2",
+                "routine_blood_count",
+                "general_clinical",
+                "participant-2",
+            ),
+        )
+    )
+    allocation_input = weighted_shuyuan_to_contribution_input_batch(
+        weighted_shuyuan,
+        participant_display_names={
+            "participant-1": "Participant One",
+            "participant-2": "Participant Two",
+        },
+    )
+
+    result = WeightedContributionAllocator().allocate(
+        allocation_input.participant_inputs,
+        total_amount=120,
+    )
+
+    assert result.status == "applicable"
+    assert result.total_allocated == 120
+    assert sum(allocation.allocated_amount for allocation in result.allocations) == 120

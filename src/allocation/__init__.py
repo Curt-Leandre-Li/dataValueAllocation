@@ -1,4 +1,9 @@
-from .allocation_pipeline import AllocationPipeline
+from .allocation_pipeline import (
+    PRD_SHAPLEY_FIELD_LEVEL_INPUT_SOURCE,
+    PRD_SHAPLEY_INPUT_SOURCE_KEY,
+    PRD_SHAPLEY_NOT_APPLICABLE_REASON,
+    AllocationPipeline,
+)
 from .allocation_result import AllocationResult, ParticipantAllocationResult
 from .base import AllocationInput, AllocationOutput, BaseAllocator
 from .contribution_inputs import (
@@ -59,6 +64,9 @@ __all__ = [
     "ParticipantSchemeAllocation",
     "ParticipantResolutionRequest",
     "ParticipantResolutionResult",
+    "PRD_SHAPLEY_FIELD_LEVEL_INPUT_SOURCE",
+    "PRD_SHAPLEY_INPUT_SOURCE_KEY",
+    "PRD_SHAPLEY_NOT_APPLICABLE_REASON",
     "ALLOCATOR_CONTRACT_RATIO",
     "ALLOCATOR_SHAPLEY",
     "ALLOCATOR_WEIGHTED_CONTRIBUTION",
