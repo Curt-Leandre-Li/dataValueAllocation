@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+demo_ui/node_modules/
+demo_ui/dist/
+demo_ui/.vercel/
+demo_ui/tsconfig.tsbuildinfo
