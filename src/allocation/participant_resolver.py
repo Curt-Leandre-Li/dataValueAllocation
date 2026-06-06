@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
-from allocation.contribution_inputs import ParticipantContributionInput
+from .contribution_inputs import ParticipantContributionInput
 
 
 @dataclass(slots=True)

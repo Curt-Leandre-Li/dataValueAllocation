@@ -7,8 +7,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from reporting.artifacts import write_allocation_artifacts
-from reporting.schemas import (
+from .artifacts import write_allocation_artifacts
+from .schemas import (
     AuditLogEntry,
     ReportAssumption,
     ReportingArtifactManifest,

@@ -1,11 +1,11 @@
-from reporting.artifacts import (
+from .artifacts import (
     build_metrics,
     build_run_summary,
     build_source_level_rows,
     render_demo_summary_report,
     write_allocation_artifacts,
 )
-from reporting.schemas import (
+from .schemas import (
     AllocationArtifactPaths,
     AuditLogEntry,
     ReportAssumption,
@@ -14,7 +14,7 @@ from reporting.schemas import (
     ReportingRunInput,
     ShuyuanReportingBundle,
 )
-from reporting.shuyuan_artifacts import (
+from .shuyuan_artifacts import (
     build_assumptions_payload,
     render_allocation_confirmation_statement,
     render_compliance_audit_summary,

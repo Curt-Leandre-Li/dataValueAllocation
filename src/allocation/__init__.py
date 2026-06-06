@@ -1,19 +1,19 @@
-from allocation.allocation_pipeline import AllocationPipeline
-from allocation.allocation_result import AllocationResult, ParticipantAllocationResult
-from allocation.base import AllocationInput, AllocationOutput, BaseAllocator
-from allocation.contribution_inputs import (
+from .allocation_pipeline import AllocationPipeline
+from .allocation_result import AllocationResult, ParticipantAllocationResult
+from .base import AllocationInput, AllocationOutput, BaseAllocator
+from .contribution_inputs import (
     ContributionInputBatch,
     ParticipantContributionInput,
 )
-from allocation.participant_resolver import (
+from .participant_resolver import (
     AllocationParticipant,
     BaseParticipantResolver,
     ParticipantInputResolver,
     ParticipantResolutionRequest,
     ParticipantResolutionResult,
 )
-from allocation.shapley_allocator import ShapleyAllocationInput, ShapleyAllocator
-from allocation.simulation import (
+from .shapley_allocator import ShapleyAllocationInput, ShapleyAllocator
+from .simulation import (
     ALLOCATOR_CONTRACT_RATIO,
     ALLOCATOR_SHAPLEY,
     ALLOCATOR_WEIGHTED_CONTRIBUTION,
@@ -29,7 +29,7 @@ from allocation.simulation import (
     WeightedContributionAllocator,
     run_allocation_simulation,
 )
-from allocation.utility_function import (
+from .utility_function import (
     AdditiveModelUtilityFunction,
     CoalitionUtilityFunction,
     ModelUtilityFunctionBuilder,

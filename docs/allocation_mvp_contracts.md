@@ -21,7 +21,7 @@ function contracts, contribution computation, allocation weights, and allocation
 results.
 
 `allocation` must not own upload parsing, archive reading, schema detection,
-frontend display state, report formatting, pricing, token valuation, MAR logic,
+frontend display state, report formatting, pricing, Shuyuan valuation, MAR logic,
 or quality-weight calculation.
 
 Future `ingestion_v2` should own archive reading, table profiling, schema
@@ -65,20 +65,28 @@ Explicit exclusions:
 - no dataset-specific column names
 - no frontend display state
 
-## Future Token Weighting Contract
+## Current Shuyuan Metering Contract
 
-When token weighting is implemented later, the intended pricing-side formula is:
+The canonical preparation package is now `src/shuyuan_metering/`. It prepares
+typed, auditable Shuyuan measurement results and converts them into the existing
+allocation contribution-input boundary.
+
+The current MVP formula is:
 
 ```text
-token_cost = base_token
-           * clinical_value_weight
-           * model_contribution_weight
-           * scarcity_weight
+measured_shuyuan_cost = base_shuyuan
+                      * scenario_coefficient
+                      * quality_adjustment_factor
 ```
 
-Quality assessment may become upstream governance or readiness metadata later.
-It is not part of token weight assignment unless that contract is explicitly
-changed.
+`base_shuyuan` must be non-negative. `scenario_coefficient` and
+`quality_adjustment_factor` must be positive. Compliance risk must not be used
+as a pricing multiplier.
+
+The deprecated package path `src/token_weighting/` is a compatibility shim only.
+The old `clinical_value_weight * model_contribution_weight * scarcity_weight`
+formula may appear only behind deprecated compatibility helpers. It is not the
+current MVP Shuyuan formula and must not regain independent implementation.
 
 ## Allocation Output Contract
 
@@ -91,15 +99,35 @@ changed.
 Reporting and future frontend code should consume this output, not allocator
 internals.
 
+## Allocation Simulation Contract
+
+`src/allocation/simulation.py` adds side-by-side simulation without changing the
+stable `AllocationPipeline` path. The available simulation allocators are:
+
+- `WeightedContributionAllocator`
+- `ContractRatioAllocator`
+- `ShapleySimulationAllocator`
+
+`WeightedContributionAllocator` uses only the explicit public contribution value
+already present on `ParticipantContributionInput.model_utility_score`.
+`ContractRatioAllocator` uses configurable participant ratios that must be
+non-negative and sum to 1. `ShapleySimulationAllocator` returns
+`not_applicable` with a reason when required field-level marginal contribution
+inputs are missing; it must not fabricate Shapley values.
+
+Metadata remains trace context only and must never become a hidden scoring
+channel.
+
 ## Artifact Contract
 
-If artifact generation exists or is added later, preserve these artifact names:
+Reporting artifact generation preserves these MVP artifact names:
 
 - `metrics.json`
 - `run_summary.json`
 - `demo_summary_report.md`
 - `source_level_allocation.csv`
-- `mar_adjustment.csv`
 
-`mar_adjustment.csv` is a preserved artifact name only. Do not reintroduce MAR
-logic unless explicitly requested.
+Shuyuan MVP reporting may also generate Shuyuan-specific reporting artifacts as
+documented in `docs/reporting_contract.md`. Reporting must not generate
+`mar_adjustment.csv` or any MAR artifact, and MAR logic must not be reintroduced
+unless explicitly requested.

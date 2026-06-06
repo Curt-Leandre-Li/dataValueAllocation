@@ -2,19 +2,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from allocation.allocation_result import AllocationResult
-from allocation.base import BaseAllocator
-from allocation.contribution_inputs import (
+from .allocation_result import AllocationResult
+from .base import BaseAllocator
+from .contribution_inputs import (
     ContributionInputBatch,
     ParticipantContributionInput,
 )
-from allocation.participant_resolver import (
+from .participant_resolver import (
     BaseParticipantResolver,
     ParticipantResolutionRequest,
     ParticipantResolutionResult,
 )
-from allocation.shapley_allocator import ShapleyAllocationInput
-from allocation.utility_function import CoalitionUtilityFunction, UtilityFunctionBuilder
+from .shapley_allocator import ShapleyAllocationInput
+from .utility_function import CoalitionUtilityFunction, UtilityFunctionBuilder
 
 
 def _without_metadata(allocation_input: ContributionInputBatch) -> ContributionInputBatch:

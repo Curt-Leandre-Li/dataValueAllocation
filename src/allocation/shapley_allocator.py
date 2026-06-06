@@ -6,11 +6,11 @@ from itertools import combinations
 from math import factorial
 from typing import Any
 
-from allocation.allocation_result import AllocationResult, ParticipantAllocationResult
-from allocation.base import AllocationInput, BaseAllocator
-from allocation.contribution_inputs import ContributionInputBatch
-from allocation.participant_resolver import AllocationParticipant, ParticipantResolutionResult
-from allocation.utility_function import CoalitionUtilityFunction
+from .allocation_result import AllocationResult, ParticipantAllocationResult
+from .base import AllocationInput, BaseAllocator
+from .contribution_inputs import ContributionInputBatch
+from .participant_resolver import AllocationParticipant, ParticipantResolutionResult
+from .utility_function import CoalitionUtilityFunction
 
 
 @dataclass(slots=True)

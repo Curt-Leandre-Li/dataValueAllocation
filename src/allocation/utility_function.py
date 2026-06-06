@@ -4,8 +4,8 @@ from abc import ABC, abstractmethod
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 
-from allocation.contribution_inputs import ContributionInputBatch
-from allocation.participant_resolver import AllocationParticipant
+from .contribution_inputs import ContributionInputBatch
+from .participant_resolver import AllocationParticipant
 
 
 class CoalitionUtilityFunction(ABC):

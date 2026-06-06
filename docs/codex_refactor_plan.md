@@ -1136,3 +1136,50 @@ Files requiring manual review:
 - `src/reporting/`
 - `demo_ui/`
 - `tests/`
+
+## 17. Pre-commit Cleanup C1 Status
+
+C1 addresses the high-priority final-review issues before human commit
+grouping. It is a cleanup-only phase and does not add product features.
+
+Import policy:
+
+- `import src.allocation as allocation` is supported from the repository root.
+- `import src.reporting as reporting` is supported from the repository root.
+- `sys.path.insert(0, "src"); import allocation` remains supported.
+- `sys.path.insert(0, "src"); import reporting` remains supported.
+- Allocation package internals use package-relative imports.
+- Reporting package internals use package-relative imports; the reporting
+  artifact module uses an explicit package-mode branch for the public
+  allocation result type so both supported import modes work without broad
+  `sys.path` mutation or hidden import failures.
+
+Documentation cleanup:
+
+- `docs/allocation_mvp_contracts.md` now points to `src/shuyuan_metering/` as
+  the canonical Shuyuan preparation package.
+- The canonical formula is documented as
+  `measured_shuyuan_cost = base_shuyuan * scenario_coefficient * quality_adjustment_factor`.
+- `src/token_weighting/` is documented as a deprecated compatibility shim only.
+- The old `clinical_value_weight * model_contribution_weight * scarcity_weight`
+  formula is documented only as legacy compatibility, not the current MVP
+  formula.
+- Reporting is documented as not generating `mar_adjustment.csv` or MAR
+  artifacts.
+- Allocation simulation is documented with `WeightedContributionAllocator`,
+  `ContractRatioAllocator`, and `ShapleySimulationAllocator` / `not_applicable`
+  behavior.
+- Metadata is reaffirmed as trace context only, not a hidden scoring channel.
+- Compliance risk is reaffirmed as not a pricing multiplier.
+
+Commit-hygiene notes:
+
+- Root `shuyuan_prd_v1.md` and `shuyuan_project_flow.md` remain
+  non-authoritative untracked files and must be excluded from commit unless a
+  human explicitly promotes them.
+- `demo_ui/package.json` and `demo_ui/package-lock.json` should be included
+  only if committing the demo app.
+- `demo_ui/vercel.json` requires a human deployment-surface decision before
+  inclusion.
+- No legacy engine refactor was performed. `src/engines/` and
+  `scripts/run_uploaded_task.py` remain untouched.

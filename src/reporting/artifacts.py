@@ -5,8 +5,12 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
-from allocation.allocation_result import AllocationResult
-from reporting.schemas import AllocationArtifactPaths
+if __package__ == "src.reporting":
+    from ..allocation.allocation_result import AllocationResult
+else:
+    from allocation.allocation_result import AllocationResult
+
+from .schemas import AllocationArtifactPaths
 
 
 ARTIFACT_SCHEMA_VERSION = "1.0"

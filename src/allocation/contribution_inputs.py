@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from allocation.base import AllocationInput
+from .base import AllocationInput
 
 
 @dataclass(slots=True)

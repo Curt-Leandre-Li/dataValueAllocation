@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from allocation.contribution_inputs import ParticipantContributionInput
+from .contribution_inputs import ParticipantContributionInput
 
 
 STATUS_APPLICABLE = "applicable"
