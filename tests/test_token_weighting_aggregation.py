@@ -1,7 +1,10 @@
 from __future__ import annotations
 
-import sys
+import importlib
 from pathlib import Path
+import sys
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,64 +13,20 @@ SRC_DIR = ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from token_weighting.aggregator import aggregate_weighted_tokens
-from token_weighting.schemas import (
-    MedicalFieldToken,
-    TokenWeightFactors,
-    WeightedMedicalToken,
-)
+import shuyuan_metering
 
 
-def weighted_token(
-    token_id: str,
-    participant_id: str,
-    sample_count: int,
-    token_weight: float,
-) -> WeightedMedicalToken:
-    return WeightedMedicalToken(
-        token=MedicalFieldToken(
-            token_id=token_id,
-            canonical_name=token_id,
-            raw_field_name=token_id,
-            medical_domain="general_clinical",
-            participant_id=participant_id,
-            sample_count=sample_count,
-        ),
-        weight_factors=TokenWeightFactors(
-            clinical_value_weight=token_weight,
-            model_contribution_weight=1.0,
-            scarcity_weight=1.0,
-        ),
+def test_token_weighting_aggregator_delegates_to_shuyuan_metering() -> None:
+    sys.modules.pop("token_weighting.aggregator", None)
+
+    with pytest.warns(DeprecationWarning):
+        legacy_aggregator = importlib.import_module("token_weighting.aggregator")
+
+    assert (
+        legacy_aggregator.aggregate_measurement_results
+        is shuyuan_metering.aggregate_measurement_results
     )
-
-
-def test_participant_level_aggregation_works() -> None:
-    contributions = aggregate_weighted_tokens(
-        (
-            weighted_token("lab-a", "participant-2", 12, 3.0),
-            weighted_token("lab-b", "participant-1", 10, 2.0),
-            weighted_token("lab-c", "participant-1", 15, 4.0),
-        ),
-        participant_display_names={"participant-1": "Participant One"},
+    assert (
+        legacy_aggregator.aggregate_weighted_tokens
+        is shuyuan_metering.aggregate_weighted_shuyuan
     )
-
-    assert [contribution.participant_id for contribution in contributions] == [
-        "participant-1",
-        "participant-2",
-    ]
-
-    participant_one = contributions[0]
-    assert participant_one.participant_display_name == "Participant One"
-    assert participant_one.total_token_weight == 6.0
-    assert participant_one.model_utility_score == 6.0
-    assert participant_one.sample_count == 15
-    assert participant_one.feature_count == 2
-    assert participant_one.metadata == {
-        "medical_domains": ("general_clinical",),
-        "token_ids": ("lab-b", "lab-c"),
-    }
-
-    participant_two = contributions[1]
-    assert participant_two.total_token_weight == 3.0
-    assert participant_two.sample_count == 12
-    assert participant_two.feature_count == 1

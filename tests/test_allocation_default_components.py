@@ -27,9 +27,9 @@ from allocation.utility_function import (
     AdditiveModelUtilityFunction,
     ModelUtilityFunctionBuilder,
 )
-from token_weighting.adapter import weighted_tokens_to_contribution_input_batch
-from token_weighting.rules import weight_medical_tokens
-from token_weighting.schemas import MedicalFieldToken
+from shuyuan_metering.adapter import weighted_shuyuan_to_contribution_input_batch
+from shuyuan_metering.rules import weight_medical_shuyuans
+from shuyuan_metering.schemas import MedicalFieldShuyuan
 
 
 def contribution_input(
@@ -47,14 +47,14 @@ def contribution_input(
     )
 
 
-def medical_token(
-    token_id: str,
+def medical_shuyuan(
+    shuyuan_id: str,
     canonical_name: str,
     medical_domain: str,
     participant_id: str,
-) -> MedicalFieldToken:
-    return MedicalFieldToken(
-        token_id=token_id,
+) -> MedicalFieldShuyuan:
+    return MedicalFieldShuyuan(
+        shuyuan_id=shuyuan_id,
         canonical_name=canonical_name,
         raw_field_name=canonical_name.replace("_", " "),
         medical_domain=medical_domain,
@@ -138,25 +138,25 @@ def test_model_utility_function_builder_rejects_negative_utility_score() -> None
         )
 
 
-def test_token_weighting_feeds_real_allocation_pipeline_components() -> None:
-    weighted_tokens = weight_medical_tokens(
+def test_shuyuan_metering_feeds_real_allocation_pipeline_components() -> None:
+    weighted_shuyuan = weight_medical_shuyuans(
         (
-            medical_token(
-                "token-1",
+            medical_shuyuan(
+                "shuyuan-1",
                 "tumor_gene_mutation_status",
                 "oncology",
                 "participant-1",
             ),
-            medical_token(
-                "token-2",
+            medical_shuyuan(
+                "shuyuan-2",
                 "routine_blood_count",
                 "general_clinical",
                 "participant-2",
             ),
         )
     )
-    allocation_input = weighted_tokens_to_contribution_input_batch(
-        weighted_tokens,
+    allocation_input = weighted_shuyuan_to_contribution_input_batch(
+        weighted_shuyuan,
         participant_display_names={
             "participant-1": "Participant One",
             "participant-2": "Participant Two",
@@ -171,17 +171,19 @@ def test_token_weighting_feeds_real_allocation_pipeline_components() -> None:
 
     result = pipeline.run(allocation_input)
     by_id = {result.participant_id: result for result in result.participant_results}
-    total_weight = sum(weighted_token.token_weight for weighted_token in weighted_tokens)
+    total_weight = sum(
+        weighted_item.shuyuan_weight for weighted_item in weighted_shuyuan
+    )
 
     assert by_id["participant-1"].raw_contribution == pytest.approx(
-        weighted_tokens[0].token_weight
+        weighted_shuyuan[0].shuyuan_weight
     )
     assert by_id["participant-2"].raw_contribution == pytest.approx(
-        weighted_tokens[1].token_weight
+        weighted_shuyuan[1].shuyuan_weight
     )
     assert by_id["participant-1"].normalized_share == pytest.approx(
-        weighted_tokens[0].token_weight / total_weight
+        weighted_shuyuan[0].shuyuan_weight / total_weight
     )
     assert by_id["participant-2"].normalized_share == pytest.approx(
-        weighted_tokens[1].token_weight / total_weight
+        weighted_shuyuan[1].shuyuan_weight / total_weight
     )

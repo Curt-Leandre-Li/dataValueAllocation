@@ -1,0 +1,901 @@
+# Shuyuan Refactor Plan - Phase 0 Read-Only Audit
+
+## 1. Current Project Module Structure
+
+Audit date: 2026-06-06.
+
+Current working tree context:
+
+- `.gitignore`, `AGENTS.md`, and `tests/test_reporting_artifacts.py` are already modified in the working tree.
+- `demo_ui/`, `tests/test_demo_ui_contract.py`, and root `shuyuan_prd_v1.md` are untracked.
+- `docs/source_materials/` now exists as the normalized source-material location.
+- `docs/source_materials/shuyuan_prd_v1.md` is copied from the root local source summary and is the current Shuyuan PRD reference.
+- `docs/source_materials/quality_assessment_requirements.md` and `docs/source_materials/ui_feature_requirements.md` are populated approved summaries.
+- Generated/local artifacts are present under `src/**/__pycache__/`, `tests/__pycache__/`, `demo_ui/dist/`, `demo_ui/node_modules/`, `demo_ui/.vercel/`, and `demo_ui/tsconfig.tsbuildinfo`. They are not source migration targets.
+
+First-party source structure:
+
+```text
+src/
+  allocation/
+    __init__.py
+    allocation_pipeline.py
+    allocation_result.py
+    base.py
+    contribution_inputs.py
+    participant_resolver.py
+    shapley_allocator.py
+    utility_function.py
+  reporting/
+    __init__.py
+    artifacts.py
+    schemas.py
+  token_weighting/
+    __init__.py
+    adapter.py
+    aggregator.py
+    rules.py
+    schemas.py
+
+tests/
+  test_allocation_contracts.py
+  test_allocation_default_components.py
+  test_allocation_structure.py
+  test_demo_ui_contract.py
+  test_reporting_artifacts.py
+  test_shapley_allocator.py
+  test_token_weighting_aggregation.py
+  test_token_weighting_allocation_adapter.py
+  test_token_weighting_rules.py
+
+docs/
+  allocation_mvp_contracts.md
+  reporting_contract.md
+  token_weighting_contract.md
+  codex_refactor_plan.md
+  source_materials/
+    README.md
+    current_mvp_status.md
+    quality_assessment_requirements.md
+    shuyuan_prd_v1.md
+    ui_feature_requirements.md
+  presentation/
+    allocation_model_explanation.md
+    demo_script.md
+    unicom_demo_outline.md
+
+demo_ui/
+  index.html
+  package.json
+  package-lock.json
+  README.md
+  vercel.json
+  sample_artifacts/
+    metrics.json
+    run_summary.json
+    source_level_allocation.csv
+    demo_summary_report.md
+  src/
+    App.tsx
+    components/
+    config/
+    hooks/
+    utils/
+    main.tsx
+    styles.css
+    types.ts
+```
+
+## 2. Current MVP End-to-End Workflow and Primary Execution Path
+
+The current backend MVP path is:
+
+```text
+MedicalFieldToken
+  -> weight_medical_tokens()
+  -> aggregate_weighted_tokens()
+  -> weighted_tokens_to_contribution_input_batch()
+  -> ContributionInputBatch
+  -> AllocationPipeline.run()
+  -> ParticipantInputResolver.resolve()
+  -> ModelUtilityFunctionBuilder.build()
+  -> ShapleyAllocator.allocate()
+  -> AllocationResult
+  -> write_allocation_artifacts()
+```
+
+Important current execution details:
+
+- `src/token_weighting/` owns deterministic medical field token weighting and adapter output into allocation inputs.
+- `src/allocation/` owns prepared contribution inputs, participant resolution, additive model utility, exact Shapley allocation, and stable `AllocationResult`.
+- `AllocationPipeline` strips batch and participant metadata before utility construction and allocation, preventing metadata from becoming a hidden scoring channel.
+- `src/reporting/` consumes only public `AllocationResult` plus explicit run metadata and writes four local artifacts.
+- `demo_ui/` is a frontend-only React + TypeScript demo with local mock configuration and client-side presentation calculations. It does not call backend APIs.
+
+## 3. Complete Inventory of Files Requiring Token to Shuyuan Migration
+
+This inventory is based on first-party searches for `Token`, `token`, and `TOKEN`, excluding generated/vendor folders.
+
+Backend source requiring semantic rename:
+
+```text
+src/token_weighting/
+src/token_weighting/__init__.py
+src/token_weighting/adapter.py
+src/token_weighting/aggregator.py
+src/token_weighting/rules.py
+src/token_weighting/schemas.py
+```
+
+Backend identifiers requiring migration include:
+
+- `token_weighting` package and imports.
+- `MedicalFieldToken`.
+- `TokenWeightFactors`.
+- `WeightedMedicalToken`.
+- `ParticipantTokenContribution`.
+- `token_id`.
+- `token_weight`.
+- `total_token_weight`.
+- `token_ids` metadata key.
+- `weight_medical_token()` and `weight_medical_tokens()`.
+- `aggregate_weighted_tokens()`.
+- `weighted_tokens_to_contribution_input_batch()`.
+
+Backend tests requiring coordinated migration:
+
+```text
+tests/test_allocation_default_components.py
+tests/test_token_weighting_rules.py
+tests/test_token_weighting_aggregation.py
+tests/test_token_weighting_allocation_adapter.py
+tests/test_reporting_artifacts.py
+```
+
+Demo UI source requiring migration:
+
+```text
+demo_ui/index.html
+demo_ui/README.md
+demo_ui/src/App.tsx
+demo_ui/src/components/HospitalContributionChart.tsx
+demo_ui/src/components/ScenarioSelector.tsx
+demo_ui/src/components/TokenSelector.tsx
+demo_ui/src/config/copy.ts
+demo_ui/src/config/scenarios.ts
+demo_ui/src/styles.css
+demo_ui/src/types.ts
+demo_ui/src/utils/calculations.ts
+demo_ui/src/utils/calculations.test.ts
+```
+
+Demo UI identifiers and copy requiring migration include:
+
+- `TokenSelector`.
+- `TokenDefinition`.
+- `tokenCost`.
+- `tokenContribution`.
+- `defaultRecordTokenTotal`.
+- `defaultTokenUnitPrice`.
+- `selectedTokenCost`.
+- `totalTokens`.
+- `calculateTotalTokens`.
+- `sumTokenCosts`.
+- `tokenUnitPrice`.
+- CSS classes such as `.token-grid`, `.token-card`, `.token-copy`, `.token-cost`.
+- Customer-facing Chinese copy containing `Token`.
+
+Demo UI tests requiring migration:
+
+```text
+tests/test_demo_ui_contract.py
+demo_ui/src/utils/calculations.test.ts
+```
+
+Documentation and agent instructions requiring migration:
+
+```text
+AGENTS.md
+docs/allocation_mvp_contracts.md
+docs/token_weighting_contract.md
+demo_ui/README.md
+shuyuan_prd_v1.md
+docs/source_materials/shuyuan_prd_v1.md
+docs/source_materials/current_mvp_status.md
+docs/source_materials/quality_assessment_requirements.md
+docs/source_materials/ui_feature_requirements.md
+```
+
+Third-party/generated references not requiring source migration:
+
+- `demo_ui/package-lock.json` contains dependency names such as `js-tokens` and `@csstools/css-tokenizer`; these are third-party package names and should not be rewritten.
+- `demo_ui/dist/` contains built output and should not be edited directly.
+- `demo_ui/node_modules/` contains vendor files and should not be edited.
+
+## 4. Existing Shared Contracts Among Allocation, Reporting, and Demo UI
+
+Allocation input contract:
+
+- `ParticipantContributionInput` fields are `participant_id`, `participant_display_name`, `sample_count`, `feature_count`, `model_utility_score`, and `metadata`.
+- `ContributionInputBatch` contains participant inputs, `total_amount`, metadata, and constraints.
+- Allocation input must not contain raw uploads, parsed spreadsheet rows, frontend state, `quality_score`, `quality_weight`, or hidden quality dimensions.
+
+Allocation processing contract:
+
+- `ParticipantInputResolver` resolves participants directly from prepared contribution inputs.
+- `ModelUtilityFunctionBuilder` builds additive utility from `model_utility_score`.
+- `ShapleyAllocator` is the current concrete allocation backend.
+- Raw contribution totals less than or equal to zero produce zero normalized shares and no hidden equal-split fallback.
+
+Allocation output contract:
+
+- `AllocationResult` is the stable output for downstream consumers.
+- Reporting and future UI code should consume stable outputs, not allocator internals.
+
+Reporting contract:
+
+- Reporting consumes only `AllocationResult` plus explicit run metadata.
+- Reporting writes exactly:
+  - `metrics.json`
+  - `run_summary.json`
+  - `source_level_allocation.csv`
+  - `demo_summary_report.md`
+- Reporting does not generate `mar_adjustment.csv`.
+- Reporting must not import token weighting, ingestion, pricing, valuation, database, auth, deployment, external APIs, BERT, LLM, MAR, allocation internals, or utility-builder internals.
+
+Demo UI contract:
+
+- `demo_ui/` is presentation-only and frontend-only.
+- It uses local mock configuration and sample artifacts.
+- It does not call backend APIs, persist data, parse uploads, implement production pricing, run valuation, perform MAR logic, or use real hospital/patient/transaction data.
+- Existing UI tests assert no external network dependencies, no bundled secret/env references, no `quality_score` or `quality_weight`, and no Shapley reimplementation in JavaScript.
+
+## 5. Mandatory Changes Required by the New Shuyuan PRD
+
+Terminology changes:
+
+- Replace project terminology from Token/token/TOKEN to Shuyuan/数元/shuyuan.
+- Define Shuyuan as a standardized measurement unit for value contribution of medical data fields.
+- Clearly state Shuyuan is not a blockchain token, cryptocurrency, security, proof of data ownership, or LLM text token.
+
+Conceptual model changes:
+
+- Replace the current token-weighting framing with Shuyuan metering.
+- Introduce the PRD formula:
+
+```text
+field_shuyuan_cost = base_shuyuan * scenario_coefficient * quality_adjustment_factor
+```
+
+- Map current deterministic weighting concepts into an auditable Shuyuan factor model instead of preserving token-specific names.
+- Keep the calculation deterministic and explainable.
+
+Product scope changes:
+
+- The Shuyuan MVP should support standard field mapping, base Shuyuan mapping, scenario coefficient loading, quality assessment inputs, contribution/revenue allocation simulation, reports, and multi-scenario comparison.
+- The current project has Shapley allocation and reporting, but does not yet have a quality assessment module, field mapping module, base Shuyuan library, scenario coefficient matrix, or multi-scenario comparison output.
+
+Contract conflict requiring decision:
+
+- Current AGENTS and tests explicitly prevent `quality_score` and `quality_weight` from entering public allocation inputs.
+- The PRD requires a quality adjustment factor in the Shuyuan formula.
+- The next phase must decide whether quality adjustment is applied before allocation as part of Shuyuan contribution signal preparation, or remains display/readiness metadata until the allocation contract is explicitly updated.
+
+## 6. Quality Assessment Module Requirements
+
+The quality assessment source summary identifies 7 primary quality dimensions and 17 secondary indicators.
+
+Primary dimensions:
+
+1. 规范性
+2. 准确性
+3. 完整性
+4. 唯一性
+5. 一致性
+6. 时效性
+7. 可访问性
+
+Secondary indicators:
+
+1. 命名规范性
+2. 数据长度规范性
+3. 数据精度规范性
+4. 数据格式规范性
+5. 元数据规范性
+6. 参考数据规范性
+7. 数据模型规范性
+8. 数据范围准确性
+9. 编码/代码准确性
+10. 数据元素完整性
+11. 数据记录完整性
+12. 数据唯一标识程度
+13. 数据冗余性
+14. 相同数据一致性
+15. 关联数据一致性
+16. 数据记录及时性
+17. 数据字段可访问性
+
+Required future module behavior:
+
+- Keep quality assessment deterministic, auditable, and source-backed.
+- Separate quality assessment from allocation internals.
+- Do not hide quality logic inside metadata.
+- Do not add `quality_score`, `quality_weight`, or `qualityweight` to public allocation inputs unless the allocation contract is explicitly changed.
+- If the Shuyuan formula uses a quality adjustment factor, expose it as a typed Shuyuan preparation output, not as an implicit allocation-side fallback.
+- Support both system-tool assessment and human/expert review as explicit, traceable inputs if later implemented.
+
+## 7. Required UI Additions
+
+The Shuyuan UI requirements imply four additions to the current `demo_ui/` presentation surface.
+
+Shuyuan concept explanation module:
+
+- Explain 数元 as a medical data field value-contribution measurement unit.
+- Include the explicit negative definition: not blockchain token, cryptocurrency, security, ownership proof, or LLM text token.
+- Replace customer-facing Token wording with 数元.
+- Keep any technical identifiers in appendix/preview sections only.
+
+Factor weight library:
+
+- Show base Shuyuan, scenario coefficient, quality adjustment factor, scarcity, clinical value, and model contribution factors as a coherent library.
+- Avoid duplicating factor constants across components.
+- Use one configuration source for field factors and scenario factors.
+
+Scenario heatmap visualization:
+
+- Show how a field/Shuyuan changes by scenario.
+- Use clear Chinese business labels and readable visual encodings.
+- Do not infer real market validity from mock values.
+
+Multi-scenario comparison module:
+
+- Compare at least the configured medical scenarios side by side.
+- Show Shuyuan totals, estimated values if allowed by current scope, revenue pool splits, and contribution outcomes.
+- Avoid adding backend API calls or persistence.
+- Keep all data mock/demo unless real data governance is approved.
+
+## 8. Recommended Phased Refactor Roadmap
+
+Phase 0 - read-only audit and plan:
+
+- Add only `docs/codex_refactor_plan.md`.
+- Do not modify business code, tests, UI code, or run builds/tests.
+
+Phase 0.7 - permanent safety and architecture gates:
+
+- Add the permanent review protocol to `AGENTS.md`.
+- Record in this plan that every future phase must follow the AGENTS.md safety, logic-correctness, architecture, validation, and final-report gates before it can be reported complete.
+- Do not modify product implementation, tests, demo UI logic, package files, lock files, or generated artifacts.
+
+Phase 1 - source and contract alignment:
+
+- Phase 1a terminology migration is unblocked by the populated source-material summaries.
+- Update `AGENTS.md` and contract docs from Token MVP to Shuyuan MVP.
+- Resolve the quality-adjustment contract conflict before code changes.
+- Treat quality assessment implementation as dependent on `docs/source_materials/quality_assessment_requirements.md`.
+- Treat demo UI enhancement as dependent on `docs/source_materials/ui_feature_requirements.md`.
+
+Phase 1a - public terminology migration completed:
+
+- Migrated public-facing docs and demo UI copy from Token terminology to 数元 / Shuyuan terminology.
+- Updated demo UI helper/domain names in-place from legacy product wording to Shuyuan wording without moving untracked files or changing UI structure.
+- Added `tests/test_no_token_public_terms.py` to scan public docs and demo UI content for exposed legacy product terminology.
+- Remaining legacy terminology is intentionally allowlisted in `docs/source_materials/`, this migration plan, `AGENTS.md` guardrails, backend/internal tests, and legacy implementation paths.
+- `src/token_weighting/` is not renamed in Phase 1a because backend package migration is reserved for Phase 1b or a later explicit module-rename phase; Phase 1a changes public terminology only.
+- `shuyuan_project_flow.md` was not treated as authoritative source material, was not included in terminology enforcement, and was not modified, moved, or deleted.
+- The exact command `PYTHONDONTWRITEBYTECODE=1 pytest -p no:cacheprovider tests/test_no_token_public_terms.py` could not run because the `pytest` executable is not on PATH (`zsh: command not found: pytest`). The equivalent module command `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_no_token_public_terms.py` ran successfully.
+
+Phase 1b - backend Shuyuan contract naming migration completed:
+
+- Added canonical backend package `src/shuyuan_metering/`.
+- Renamed canonical contract names to `MedicalFieldShuyuan`, `ShuyuanValueFactors`, `WeightedMedicalShuyuan`, and `ParticipantShuyuanContribution`.
+- Preserved the existing deterministic weighting semantics:
+
+```text
+shuyuan_weight = clinical_value_weight * model_contribution_weight * scarcity_weight
+```
+
+- Kept `src/token_weighting/` as a small deprecated compatibility shim that delegates to `src/shuyuan_metering/`; it must not regain independent implementation logic.
+- Updated canonical tests to import `shuyuan_metering`; legacy token-weighting tests remain only as compatibility-shim coverage and emit `DeprecationWarning`.
+- Updated `docs/shuyuan_metering_contract.md` as the canonical contract and retained `docs/token_weighting_contract.md` only as a deprecated pointer.
+- Did not implement `base_shuyuan * scenario_coefficient * quality_adjustment_factor`.
+- Did not change allocation behavior, reporting behavior, demo UI structure, package files, lock files, source materials, root `shuyuan_prd_v1.md`, or `shuyuan_project_flow.md`.
+
+Phase 2 - Shuyuan three-layer formula implementation completed:
+
+- Implemented the Shuyuan product formula in the canonical
+  `src/shuyuan_metering/` package:
+
+```text
+measured_shuyuan_cost = base_shuyuan * scenario_coefficient * quality_adjustment_factor
+```
+
+- Added Phase 2 public contracts: `StandardMedicalField`,
+  `BaseShuyuanMapping`, `ScenarioCoefficient`, `QualityAdjustmentFactor`,
+  `ShuyuanMeasurementInput`, and `ShuyuanMeasurementResult`.
+- Added canonical formula/adapter functions: `measure_shuyuan()`,
+  `measure_shuyuan_batch()`, `aggregate_measurement_results()`, and
+  `measurement_results_to_contribution_input_batch()`.
+- Used `Decimal` for metering calculations and did not introduce implicit
+  rounding or quantization.
+- Added validation for nonnegative `base_shuyuan`, positive
+  `scenario_coefficient`, positive `quality_adjustment_factor`, quality score
+  bounds, field-code consistency, explicit assumptions/source/evidence fields,
+  and invalid decimal inputs.
+- Rejected compliance-risk multiplier policy codes in the quality adjustment
+  contract.
+- Kept one canonical Phase 2 implementation source of truth in
+  `src/shuyuan_metering/`.
+- Kept `src/token_weighting/` as a deprecated compatibility shim delegating to
+  `src/shuyuan_metering/`.
+- Retained old clinical/model/scarcity helpers only as deprecated
+  compatibility helpers; they are not the canonical MVP formula.
+- Preserved the allocation algorithm. The adapter maps summed
+  `measured_shuyuan_cost` into the existing `model_utility_score` input field
+  and keeps metadata trace-only.
+- Did not implement `src/quality_assessment/`; Phase 2 only consumes an
+  explicit `QualityAdjustmentFactor`.
+- Did not modify reporting computation behavior, demo UI files, package files,
+  lock files, source materials, root `shuyuan_prd_v1.md`, or
+  `shuyuan_project_flow.md`.
+- Phase 2 changed files:
+  - `src/shuyuan_metering/__init__.py`
+  - `src/shuyuan_metering/adapter.py`
+  - `src/shuyuan_metering/aggregator.py`
+  - `src/shuyuan_metering/rules.py`
+  - `src/shuyuan_metering/schemas.py`
+  - `src/token_weighting/__init__.py`
+  - `src/token_weighting/adapter.py`
+  - `src/token_weighting/aggregator.py`
+  - `src/token_weighting/rules.py`
+  - `src/token_weighting/schemas.py`
+  - `tests/test_shuyuan_metering_contract.py`
+  - `tests/test_shuyuan_measurement_formula.py`
+  - `tests/test_shuyuan_metering_rules.py`
+  - `tests/test_shuyuan_metering_aggregation.py`
+  - `tests/test_shuyuan_metering_allocation_adapter.py`
+  - `tests/test_token_weighting_rules.py`
+  - `tests/test_token_weighting_aggregation.py`
+  - `tests/test_token_weighting_allocation_adapter.py`
+  - `docs/shuyuan_metering_contract.md`
+  - `docs/codex_refactor_plan.md`
+- Phase 2 validation status:
+  - `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_shuyuan_metering_contract.py tests/test_shuyuan_measurement_formula.py`
+    passed with 20 tests.
+  - `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_shuyuan_metering_rules.py tests/test_shuyuan_metering_aggregation.py tests/test_shuyuan_metering_allocation_adapter.py tests/test_token_weighting_rules.py tests/test_token_weighting_aggregation.py tests/test_token_weighting_allocation_adapter.py`
+    passed with 14 tests.
+  - `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_no_token_public_terms.py`
+    passed with 1 test.
+  - `python3 -m compileall src` passed.
+  - `git diff --check` had no output.
+- Residual risks:
+  - Deprecated compatibility helpers remain until a cleanup phase removes legacy
+    callers.
+  - Full seven-dimension quality assessment is still Phase 3.
+  - Allocation still receives the measured contribution through the stable
+    `model_utility_score` field; a future contract revision could add a more
+    domain-specific allocation input name if approved.
+
+Phase 2.5a - import path normalization completed:
+
+- Import policy:
+  - `src/shuyuan_metering/` uses package-relative imports internally.
+  - The canonical public package is available as `src.shuyuan_metering` from
+    the repository root.
+  - The same public package is available as `shuyuan_metering` when `src/` is
+    on `sys.path`.
+  - `src/shuyuan_metering/adapter.py` contains a narrow import-path fallback
+    for the existing top-level `allocation` package contract when imported via
+    the repository-root namespace path.
+- Both `import src.shuyuan_metering` and `import shuyuan_metering` with `src/`
+  on `sys.path` are supported and expose the frozen Phase 2 exports:
+  `StandardMedicalField`, `BaseShuyuanMapping`, `ScenarioCoefficient`,
+  `QualityAdjustmentFactor`, `ShuyuanMeasurementInput`,
+  `ShuyuanMeasurementResult`, `measure_shuyuan_batch`,
+  `aggregate_measurement_results`, and
+  `measurement_results_to_contribution_input_batch`.
+- `src/token_weighting/` remains a deprecated compatibility shim. It supports
+  `import token_weighting` with `src/` on `sys.path` and
+  `import src.token_weighting` from the repository root, and it still delegates
+  to `src/shuyuan_metering/` without copying implementation logic.
+- No Shuyuan formula semantics, allocation behavior, reporting behavior, demo
+  UI files, package files, lock files, source materials, root
+  `shuyuan_prd_v1.md`, or `shuyuan_project_flow.md` were changed.
+- Phase 2.5a validation uses no-artifact syntax compilation, not
+  `python3 -m compileall`, and future phase validation should prefer the same
+  no-artifact syntax check unless a phase explicitly allows compileall.
+- Phase 2.5 should be rerun after this import-path normalization to freeze the
+  public interface before opening Parallel Window A.
+
+Phase 2.5 - Shuyuan metering interface freeze completed:
+
+- Frozen public `shuyuan_metering` exports:
+  - `StandardMedicalField`
+  - `BaseShuyuanMapping`
+  - `ScenarioCoefficient`
+  - `QualityAdjustmentFactor`
+  - `ShuyuanMeasurementInput`
+  - `ShuyuanMeasurementResult`
+  - `measure_shuyuan_batch`
+  - `aggregate_measurement_results`
+  - `measurement_results_to_contribution_input_batch`
+- Supported import modes:
+  - `import src.shuyuan_metering` from the repository root.
+  - `import shuyuan_metering` when `src/` is on `sys.path`.
+- Deprecated `token_weighting` shim import status:
+  - `import src.token_weighting` works from the repository root.
+  - `import token_weighting` works when `src/` is on `sys.path`.
+  - The shim remains deprecated and delegates to `shuyuan_metering`; it must
+    not regain independent business logic.
+- Phase 3 may consume:
+  - `QualityAdjustmentFactor` as the explicit quality-factor handoff contract.
+  - `StandardMedicalField` for field-code/display/category alignment.
+  - `ShuyuanMeasurementInput` only as a downstream integration target after
+    quality assessment has produced explicit, audited quality-factor values.
+- Phase 4 may consume:
+  - `ShuyuanMeasurementResult` as the public measured field result.
+  - `aggregate_measurement_results()` for participant-level measured Shuyuan
+    totals.
+  - `measurement_results_to_contribution_input_batch()` for the existing
+    allocation adapter boundary.
+- Adapter boundary into allocation:
+  - The adapter maps summed `measured_shuyuan_cost` into the stable
+    `ParticipantContributionInput.model_utility_score` field.
+  - Adapter metadata remains trace context only and must not become a hidden
+    scoring channel.
+  - Allocation algorithms remain outside the Shuyuan metering package.
+- The old clinical/model/scarcity formula remains only in deprecated
+  compatibility helpers and historical docs; it is not the canonical MVP
+  formula.
+- Later phase validation should use no-artifact syntax validation instead of
+  `python3 -m compileall` unless a phase explicitly allows compileall.
+- Adapter import fallback assessment:
+  - The fallback exists because `src/allocation/__init__.py` still uses
+    top-level `allocation.*` imports while Phase 2.5 requires
+    `import src.shuyuan_metering` from the repository root.
+  - The fallback catches only `ModuleNotFoundError` for the missing
+    `allocation` package path, adds the local `src/` directory to `sys.path`,
+    and retries the same allocation contract import.
+  - It does not catch business errors, formula errors, adapter conversion
+    errors, validation errors, or allocation execution errors.
+  - It should be revisited in a later import-normalization cleanup phase if
+    allocation package imports are normalized to support both namespace and
+    top-level import modes.
+- Phase 2.5 validation status:
+  - Public exports exist under both supported `shuyuan_metering` import modes.
+  - Deprecated `token_weighting` shim imports work in both supported modes.
+  - Targeted tests passed with 39 tests.
+  - No-artifact syntax validation passed for 21 Python files.
+  - `git diff --check` had no output.
+- Parallel Window A is safe to open for Phase 3 and Phase 4 after this freeze
+  gate, provided each parallel task follows `AGENTS.md` and has a strict file
+  whitelist.
+
+Phase 3 - quality assessment module:
+
+- Add a small `src/quality_assessment/` module only after the Shuyuan contribution contract is settled.
+- Use `docs/source_materials/quality_assessment_requirements.md` as the quality dimensions and scoring source.
+- Represent 7 primary dimensions and 17 secondary indicators as typed, deterministic structures.
+- Keep quality outputs explicit and auditable.
+
+Phase 4 - allocation multi-simulation:
+
+- Add a bounded allocation simulation layer after the Shuyuan metering
+  interface freeze.
+- Support weighted-contribution, contract-ratio, and conditional Shapley
+  simulation outputs side by side.
+- Preserve the existing allocation pipeline, reporting behavior, demo UI, and
+  source materials.
+
+Phase 5 - demo UI Shuyuan feature update:
+
+- Convert customer-facing copy and TypeScript domain types from Token to Shuyuan.
+- Use `docs/source_materials/ui_feature_requirements.md` as the demo UI feature source.
+- Add Shuyuan concept explanation, factor weight library, scenario heatmap, and multi-scenario comparison.
+- Keep the UI frontend-only, mock-data-only, and free of backend APIs or persistence.
+
+Phase 6 - cleanup and acceptance:
+
+- Remove temporary compatibility wrappers only after all callers have migrated.
+- Run full backend and frontend validation.
+- Run final source scans to prove no first-party Token terminology remains except historical references explicitly allowed in source-material documents.
+
+## 9. Allowed File Modification Scope for Each Phase
+
+Phase 0:
+
+```text
+docs/codex_refactor_plan.md
+```
+
+Phase 0.7:
+
+```text
+AGENTS.md
+docs/codex_refactor_plan.md
+```
+
+Phase 1:
+
+```text
+AGENTS.md
+docs/source_materials/
+docs/allocation_mvp_contracts.md
+docs/reporting_contract.md
+docs/token_weighting_contract.md or replacement Shuyuan contract doc
+docs/presentation/*.md
+```
+
+Phase 1b:
+
+```text
+src/shuyuan_metering/
+src/token_weighting/
+tests/test_shuyuan_metering*.py
+tests/test_token_weighting*.py
+tests/test_allocation_default_components.py
+tests/test_reporting_artifacts.py
+docs/shuyuan_metering_contract.md
+docs/token_weighting_contract.md
+docs/codex_refactor_plan.md
+```
+
+Phase 2:
+
+```text
+src/shuyuan_metering/
+src/token_weighting/ only for temporary compatibility updates
+tests/test_shuyuan*.py
+tests/test_allocation_default_components.py
+tests/test_reporting_artifacts.py
+docs/*shuyuan*.md
+```
+
+Phase 3:
+
+```text
+src/quality_assessment/
+tests/test_quality_assessment*.py
+docs/quality_assessment*.md
+```
+
+Phase 4:
+
+```text
+src/allocation/
+tests/test_allocation_multi_scenario.py
+tests/test_contract_ratio_allocator.py
+tests/test_weighted_contribution_allocator.py
+tests/test_shapley_applicability.py
+docs/allocation_simulation_contract.md
+```
+
+Phase 5:
+
+```text
+demo_ui/
+tests/test_demo_ui_contract.py
+```
+
+Phase 6:
+
+```text
+src/
+tests/
+docs/
+demo_ui/
+AGENTS.md
+```
+
+Phase 6 should be limited to cleanup, contract consistency, generated-artifact exclusion, and acceptance fixes.
+
+## 10. Validation and Acceptance Commands for Each Phase
+
+Phase 0:
+
+```bash
+git status --short
+git diff --stat
+find src tests docs demo_ui -maxdepth 3 -type f | sort
+grep -RInE "Token|token|TOKEN" src tests docs demo_ui AGENTS.md shuyuan_prd_v1.md --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.vercel
+find docs/source_materials -maxdepth 2 -type f | sort
+git diff --check
+```
+
+Phase 0.7:
+
+```bash
+git status --short
+git diff --stat
+git diff --check
+grep -n "Permanent Safety and Architecture Review Protocol" AGENTS.md
+grep -n "Phase 0.7" docs/codex_refactor_plan.md
+```
+
+Phase 1:
+
+```bash
+git diff --check
+grep -RInE "Token|token|TOKEN" AGENTS.md docs --exclude-dir=.git --exclude-dir=.pytest_cache
+```
+
+Phase 1b:
+
+```bash
+git diff -- demo_ui/src/utils/calculations.ts demo_ui/src/utils/calculations.test.ts
+find src/token_weighting -maxdepth 3 -type f | sort || true
+find src/shuyuan_metering -maxdepth 3 -type f | sort
+grep -RInE "MedicalFieldToken|TokenWeightFactors|WeightedMedicalToken|ParticipantTokenContribution|token_weighting|Token" src tests docs --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build --exclude='*.lock' || true
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_no_token_public_terms.py
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_*shuyuan* tests/test_*token* 2>/dev/null || true
+python3 -m compileall src
+git status --short --untracked-files=all
+git diff --stat
+git diff --check
+```
+
+Phase 2:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/test_shuyuan*.py tests/test_allocation_default_components.py tests/test_reporting_artifacts.py -q
+git diff --check
+grep -RInE "from .*token_weighting|import .*token_weighting|MedicalFieldToken|TokenWeightFactors|WeightedMedicalToken|ParticipantTokenContribution|token_weight|token_id" src tests docs --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__
+```
+
+Phase 3:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/test_quality_assessment*.py -q
+git diff --check
+grep -RInE "quality_score|quality_weight|qualityweight" src tests docs --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__
+```
+
+Phase 4:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/test_allocation_multi_scenario.py tests/test_contract_ratio_allocator.py tests/test_weighted_contribution_allocator.py tests/test_shapley_applicability.py -q
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/test_allocation_default_components.py -q
+git diff --check
+grep -RInE "metadata|quality_score|quality_weight|equal split|均分|30/40/30|3:4:3|hardcoded" src/allocation tests docs/allocation_simulation_contract.md --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__
+```
+
+Phase 5:
+
+```bash
+cd demo_ui && npm test -- --run
+cd demo_ui && npm run build
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/test_demo_ui_contract.py -q
+git diff --check
+grep -RInE "Token|token|TOKEN|quality_score|quality_weight|mar_adjustment|backend API|database|auth|BERT|LLM" demo_ui tests/test_demo_ui_contract.py --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.vercel
+```
+
+Phase 6:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q
+cd demo_ui && npm test -- --run
+cd demo_ui && npm run build
+git diff --check
+grep -RInE "Token|token|TOKEN" src tests docs demo_ui AGENTS.md --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.vercel
+```
+
+Phase 5 and Phase 6 commands intentionally include builds, but those commands are not allowed during Phase 0.
+All future phases must also follow the permanent safety, logic-correctness, architecture, validation, stop-condition, and final-report gates defined in `AGENTS.md`.
+
+## 11. Architectural Constraints to Prevent Technical Debt and Duplicated Logic
+
+- Do not perform a blind repository-wide string replacement; migrate identifiers by module boundary.
+- Keep one source of truth for Shuyuan factors, scenario coefficients, and quality adjustment rules.
+- Do not maintain parallel Token and Shuyuan implementations.
+- If temporary compatibility aliases are approved, they must be thin import wrappers and must be removed in the cleanup phase.
+- Do not put scoring logic in metadata.
+- Do not add `quality_score`, `quality_weight`, or `qualityweight` to public allocation inputs without explicit contract approval.
+- Do not modify allocation algorithms for naming migration.
+- Do not introduce new allocation engines unless a phase explicitly supersedes
+  the prior restriction. Phase 4 approved bounded simulation allocators while
+  preserving the existing allocation pipeline.
+- Reporting must continue to consume public output contracts only.
+- Demo UI must remain frontend-only unless a later phase explicitly changes scope.
+- Do not add backend APIs, database persistence, auth, deployment automation, external APIs, BERT, LLM, MAR, blockchain, crypto, securities, or real medical data processing.
+- Do not edit generated outputs such as `demo_ui/dist/`, `demo_ui/node_modules/`, `.vercel/`, `__pycache__/`, or `tsconfig.tsbuildinfo`.
+- Keep tests focused on contracts and boundary behavior; do not weaken existing boundary tests to make migration easier.
+
+## 12. Open Questions, Uncertainties, and Decisions Requiring Human Confirmation
+
+1. The required source-material directory now exists and the quality/UI files are populated approved summaries. Should future work continue to treat these summaries as authoritative, or will original source files be added later for stricter traceability?
+2. Should the backend package be renamed from `src/token_weighting/` to `src/shuyuan_weighting/`, or should a broader term such as `src/shuyuan/` own field mapping, factor weighting, and quality adjustment?
+3. Should public Python identifiers be immediately breaking-renamed, or should one temporary compatibility layer preserve old imports for one phase?
+4. The PRD requires a quality adjustment factor, while current allocation contracts forbid quality fields in allocation inputs. Should quality adjustment affect Shuyuan contribution signals before allocation, or remain display/readiness metadata for now?
+5. The PRD mentions dynamic pricing and value calculation, while current AGENTS forbids pricing, valuation, and production money calculation except existing demo presentation math. What exact pricing scope is approved for the Shuyuan MVP?
+6. Resolved in Phase 4: multi-scenario comparison uses bounded simulation
+   allocators and leaves the existing allocation pipeline intact.
+7. Should existing artifact filenames remain English and stable (`metrics.json`, `run_summary.json`, `source_level_allocation.csv`, `demo_summary_report.md`) after Shuyuan migration?
+8. Should demo UI token IDs such as `ONC_GENE` become Shuyuan IDs, or should they remain as medical field codes with separate Shuyuan display labels?
+9. Should real stakeholder names such as China Unicom and Beijing medical model company appear in demo copy, or remain generalized to avoid customer/private-data assumptions?
+10. Should generated and local artifacts currently present in the tree be cleaned in a separate housekeeping phase?
+11. What is the canonical English spelling for code identifiers: `shuyuan`, `Shuyuan`, or a more descriptive term such as `DataValueUnit`?
+12. Should historical source documents retain the word `Token` when explaining why it was replaced, or should all first-party docs eliminate it except direct quoted/source-material context?
+
+## 13. Parallel Window A - Phase 3 and Phase 4 Status
+
+Execution pattern:
+
+- Pattern C was used because Phase 0 through Phase 2.5 changes are still
+  uncommitted and isolated worktrees would not automatically include the
+  current baseline.
+- No subagents were launched. Phase 3 and Phase 4 were run sequentially in the
+  current working tree.
+
+Phase 3 quality assessment:
+
+- Added `src/quality_assessment/` as an independent module.
+- Public contracts:
+  - `QualityDimension`
+  - `QualitySubIndicator`
+  - `QualityMetricScore`
+  - `QualityDimensionScore`
+  - `QualityAssessmentInput`
+  - `QualityAssessmentResult`
+  - `QualityIssue`
+  - `QualityAdjustmentPolicy`
+  - `QualityAdjustmentRecommendation`
+  - `assess_quality()`
+- The module implements the seven primary dimensions and seventeen secondary
+  indicators from `docs/source_materials/quality_assessment_requirements.md`.
+- Scoring uses a two-level `Decimal` weighted average and validates score
+  bounds, primary-weight normalization, and secondary-weight normalization.
+- The quality adjustment policy is deterministic:
+  - total score >= 90 -> factor 1.1
+  - total score >= 70 -> factor 1.0
+  - total score >= 60 -> factor 0.9
+  - total score < 60 -> factor 0.8
+- Source types are limited to `rule_check`, `expert_estimate`, and
+  `demo_fixture`.
+- The module does not import allocation and does not require real database or
+  real hospital data.
+- Compliance risk is rejected as a pricing multiplier.
+- Phase-local validation:
+  - The quality assessment targeted pytest command passed with 17 tests.
+  - No-artifact syntax validation passed for 3 quality assessment Python files.
+
+Phase 4 allocation multi-simulation:
+
+- Added `src/allocation/simulation.py` without changing the existing
+  `AllocationPipeline` or Shapley backend behavior.
+- Public contracts:
+  - `ParticipantSchemeAllocation`
+  - `AllocationScheme`
+  - `AllocationSchemeResult`
+  - `AllocationSimulationRequest`
+  - `AllocationSimulationResult`
+  - `WeightedContributionAllocator`
+  - `ContractRatioAllocator`
+  - `ShapleySimulationAllocator`
+  - `run_allocation_simulation()`
+- `WeightedContributionAllocator` uses only explicit public contribution values
+  from `ParticipantContributionInput.model_utility_score`.
+- `ContractRatioAllocator` uses configurable participant ratios, validates
+  non-negative ratios, and requires ratios to sum to 1.
+- `ShapleySimulationAllocator` returns `not_applicable` when field-level
+  marginal contribution inputs are missing and does not fabricate Shapley
+  values.
+- Applicable simulation schemes conserve the distributable pool; metadata
+  remains trace context and is not used as a hidden scoring channel.
+- Phase-local validation:
+  - The allocation simulation targeted pytest command passed with 11 tests.
+  - `tests/test_allocation_default_components.py` passed with 5 tests and only
+    expected deprecation warnings from the legacy compatibility shim.
+  - No-artifact syntax validation passed for 9 allocation Python files.
+
+Merge Gate A status:
+
+- Phase 3 and Phase 4 coexist through public contracts only.
+- `quality_assessment` remains upstream and independent.
+- `allocation` does not import `quality_assessment`.
+- `shuyuan_metering` remains the frozen Phase 2.5 boundary for measured
+  Shuyuan contribution outputs.
+- No reporting behavior, demo UI files, source materials, package files, lock
+  files, root duplicate source files, or `shuyuan_project_flow.md` were changed.
+- The final Merge Gate A validation commands passed in the orchestration
+  handoff. Phase 5 reporting may start next, but it was not started from
+  Parallel Window A.

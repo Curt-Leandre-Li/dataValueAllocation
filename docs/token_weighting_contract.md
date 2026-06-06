@@ -1,25 +1,23 @@
-# Token Weighting Contract
+# Legacy Metering Contract Pointer
 
-Token weighting is not token pricing. It does not assign money, market value,
-or payout amounts to medical data fields.
+This document is retained only as a compatibility pointer for the former
+`src/token_weighting/` package path.
 
-The token weighting module converts medical field tokens into deterministic
-contribution signals for the allocation pipeline. Each token receives explicit
-clinical value, model contribution, and scarcity factors:
+The canonical backend contract is now:
 
 ```text
-token_weight = clinical_value_weight * model_contribution_weight * scarcity_weight
+docs/shuyuan_metering_contract.md
+src/shuyuan_metering/
 ```
 
-Those token weights are aggregated by participant into sample count, feature
-count, total token weight, and model utility score. The adapter then creates the
-existing `ContributionInputBatch` and `ParticipantContributionInput` objects used
-by `AllocationPipeline.run()`.
+`src/token_weighting/` is deprecated and must remain a small shim that delegates
+to `src/shuyuan_metering/`. It must not contain a second implementation.
 
-Pricing and valuation are future modules. They are outside this contract and are
-not implemented by token weighting.
+Phase 1b intentionally preserves the existing deterministic weighting semantics:
 
-Rules are deterministic and auditable. They use generic medical-domain and field
-keyword categories such as oncology mutation fields, routine lab fields,
-infectious disease markers, and rare-field indicators. Metadata may be preserved
-for debugging, but it is not used as a hidden scoring channel.
+```text
+shuyuan_weight = clinical_value_weight * model_contribution_weight * scarcity_weight
+```
+
+The Shuyuan three-layer formula is reserved for Phase 2 and must not be added
+through this legacy path.
