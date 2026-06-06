@@ -20,4 +20,6 @@ shuyuan_weight = clinical_value_weight * model_contribution_weight * scarcity_we
 ```
 
 The Shuyuan three-layer formula is reserved for Phase 2 and must not be added
-through this legacy path.
+through this legacy path. Phase 2 has since implemented the canonical formula
+in `src/shuyuan_metering/`; this legacy pointer must not be used as a second
+formula source.

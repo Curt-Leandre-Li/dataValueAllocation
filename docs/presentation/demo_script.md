@@ -15,10 +15,14 @@ different sample volumes, feature breadth, and model utility.
 ## MVP Explanation
 
 This allocation MVP takes prepared participant inputs and computes
-contribution-based allocation results. The inputs include participant identity,
-sample count, feature count, and a model utility signal. The allocation logic is
-Shapley-style: it is designed to connect each participant's allocation to their
-contribution to model utility.
+contribution-based allocation simulation results. The inputs include participant
+identity, sample count, feature count, and an explicit contribution signal.
+
+Shapley should be described carefully: it is a conditional revenue allocation
+simulation available when field-level model contribution estimate inputs exist.
+If those inputs are missing, the system should say “输入不足/不适用” rather than
+fabricating a result. Shapley is not an unconditional final signed contract
+split.
 
 Quality assessment belongs upstream as governance and readiness input. In this
 phase, quality is not a direct allocation weight.
@@ -27,6 +31,9 @@ phase, quality is not a direct allocation weight.
 
 This demo does not claim that ingestion, frontend workflow, pricing, or
 valuation are implemented. Pricing and valuation are next-phase modules.
+
+Do not claim demo UI build passed unless npm build has actually passed in the
+current worktree.
 
 ## Close
 

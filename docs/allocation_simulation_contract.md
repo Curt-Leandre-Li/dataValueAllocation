@@ -1,5 +1,9 @@
 # Allocation Simulation Contract
 
+This contract is partial relative to the authoritative PRD. It documents the
+current simulation boundary and the C3 gaps that must be closed before claiming
+PRD consistency.
+
 `src/allocation/simulation.py` adds side-by-side allocation simulation without
 changing the existing `AllocationPipeline` or Shapley backend.
 
@@ -50,6 +54,15 @@ that requires explicit field-level marginal contribution estimates. When those
 inputs are missing, it returns `not_applicable` with a reason instead of
 fabricating Shapley values.
 
+Per PRD, Shapley is part of allocation simulation. It is available only when
+field-level model contribution estimate inputs exist. It must not fabricate
+results from generic participant-level utility scores, and it must not be
+described as the final signed contract split.
+
+Contract-ratio allocation is a separate scheme. Final formal allocation may
+include negotiation results, authorization scope, contract constraints, and
+manual calibration.
+
 ## Conservation Rule
 
 Applicable schemes allocate the full distributable pool. The implementation
@@ -64,6 +77,13 @@ consume quality score as a hidden channel, read metadata as scoring evidence,
 generate reports, or change reporting behavior. Reporting should consume these
 public result objects only if a later reporting phase explicitly adds support.
 
-Manual adjustments, fixed service fees, floors, and caps are not implemented in
-this phase. If added later, manual adjustments must record reason, amount, and
-approver.
+## Current PRD Gaps
+
+- Fixed service fees are missing or partial.
+- Floors are missing or partial.
+- Caps are missing or partial.
+- Manual calibration reason, adjustment magnitude, and approver are missing or
+  partial.
+
+If manual adjustment is added later, it must record reason, amount/magnitude,
+and approver.

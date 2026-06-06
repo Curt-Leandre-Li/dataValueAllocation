@@ -1,121 +1,52 @@
+SUPERSEDED / NON-AUTHORITATIVE:
+This document is retained for history only. Use:
+docs/source_materials/shuyuan_prd_v1_authoritative_en.md
+docs/source_materials/data_asset_quality_requirements_authoritative_en.md
+and the original source files under /Users/apple/Desktop/summerIntern.
+
 # Current MVP Status
 
 Snapshot date: 2026-06-06.
 
-This file records the current repository state for Shuyuan refactor planning.
-It is derived from the Phase 0 audit and local repository inspection.
+Previous ready-for-PR or PR-readiness status is superseded. Current status:
+PRD source reset complete; PRD consistency remediation in progress.
 
-## Working Tree
+The repo is not yet PRD-consistent. Do not open a PR yet.
 
-Current observed status before Phase 0.5 changes:
+## Current Validation
 
-```text
- M .gitignore
- M AGENTS.md
- M tests/test_reporting_artifacts.py
-?? demo_ui/
-?? docs/codex_refactor_plan.md
-?? shuyuan_prd_v1.md
-?? tests/test_demo_ui_contract.py
-```
+This file records only validation known for the current C3 reset. If a future
+turn does not run pytest, do not claim it was run in that future turn.
 
-Notes:
+Current C3 bootstrap validation:
 
-- The existing modified and untracked files predate this source-material
-  normalization phase.
-- Root `shuyuan_prd_v1.md` remains in place; it was copied into this directory
-  rather than moved, because untracked files must not be deleted in this phase.
-- Generated/local artifacts are present in the working tree, including
-  `demo_ui/node_modules/`, `demo_ui/dist/`, `demo_ui/.vercel/`,
-  `demo_ui/tsconfig.tsbuildinfo`, and Python `__pycache__/` directories.
+- generated authoritative markdown files exist;
+- required PRD formula, Shapley, `not_applicable`, and quality-indicator greps
+  passed;
+- `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q` passed with 130 tests and
+  10 expected deprecation warnings after one wording fix in
+  `docs/prd_gap_register.md`;
+- npm build was not run in this C3 documentation phase.
 
-## Implemented Backend Modules
+## Current Worktree Notes
 
-```text
-src/allocation/
-src/token_weighting/
-src/reporting/
-```
+`demo_ui` source exists as untracked files in the current worktree. It is not
+yet committed or validated in this C3 phase.
 
-Current backend path:
+`demo_ui/package.json` exists as an untracked file in this worktree. npm build
+must not be claimed as passed unless it is actually run in this worktree and
+reported in the current phase result.
 
-```text
-MedicalFieldToken
-  -> weight_medical_tokens()
-  -> aggregate_weighted_tokens()
-  -> weighted_tokens_to_contribution_input_batch()
-  -> ContributionInputBatch
-  -> AllocationPipeline.run()
-  -> ParticipantInputResolver.resolve()
-  -> ModelUtilityFunctionBuilder.build()
-  -> ShapleyAllocator.allocate()
-  -> AllocationResult
-  -> write_allocation_artifacts()
-```
+Do not modify or delete untracked demo UI files during C3a documentation reset.
 
-## Implemented Demo UI
+## Current Authority
 
-`demo_ui/` contains a frontend-only React + TypeScript demo using local mock
-configuration and sample artifacts. It is not a production frontend and should
-not be treated as backend-integrated application code.
+Use these working authority files first:
 
-Current demo behavior includes:
+- `docs/source_materials/shuyuan_prd_v1_authoritative_en.md`
+- `docs/source_materials/data_asset_quality_requirements_authoritative_en.md`
+- `docs/source_materials/authoritative_sources_README.md`
+- `docs/prd_consistency_audit_c3.md`
 
-- local mock medical scenarios,
-- client-side metering and presentation calculations,
-- Chinese customer-facing copy,
-- sample artifact previews,
-- frontend contract tests,
-- no backend APIs, database persistence, authentication, MAR logic, external
-  service calls, real patient data, or real hospital data.
-
-## Stable Contracts
-
-Allocation:
-
-- Starts from prepared `ContributionInputBatch`.
-- Uses `model_utility_score` as the allocation utility signal.
-- Strips metadata before utility construction and allocation.
-- Must not receive `quality_score`, `quality_weight`, or hidden scoring fields
-  in public allocation inputs.
-
-Reporting:
-
-- Consumes public `AllocationResult` only.
-- Writes exactly four files:
-  - `metrics.json`
-  - `run_summary.json`
-  - `source_level_allocation.csv`
-  - `demo_summary_report.md`
-- Does not generate `mar_adjustment.csv`.
-
-Demo UI:
-
-- Remains frontend-only.
-- Uses local mock data only.
-- Must not implement backend upload parsing, persistence, production pricing,
-  valuation, MAR, external APIs, BERT, LLM, or real medical data processing.
-
-## Known Refactor Drivers
-
-- Current code and docs use Token terminology throughout backend, tests, docs,
-  and demo UI.
-- The Shuyuan PRD requires replacing Token terminology with Shuyuan / 数元 /
-  shuyuan.
-- The Shuyuan product model introduces:
-
-```text
-field_shuyuan_cost = base_shuyuan * scenario_coefficient * quality_adjustment_factor
-```
-
-- The quality adjustment factor conflicts with the current allocation contract
-  unless it is modeled outside public allocation inputs or the allocation
-  contract is explicitly revised.
-
-## Source Material Gaps
-
-- Original quality assessment source content is not locally available.
-- Original UI feature source content is not locally available.
-- Phase 1 implementation that depends on either missing source is blocked until
-  the original material is added or a human explicitly approves the placeholder
-  summary scope.
+If any working translation conflicts with the original Chinese source under
+`/Users/apple/Desktop/summerIntern`, the original Chinese source wins.

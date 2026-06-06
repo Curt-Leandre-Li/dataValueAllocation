@@ -5,15 +5,45 @@
 This repository is `dataValueAllocation`.
 
 Project goal:
-Build a medical data value allocation MVP. The current engineering focus is to convert medical data fields into deterministic Shuyuan weights, aggregate those weights into participant-level contribution signals, and feed those signals into the allocation pipeline.
+Build a medical data value allocation MVP. The current engineering focus is to
+align the repository with the authoritative Shuyuan PRD, convert medical fields
+into auditable Shuyuan contribution signals, and feed those signals into
+allocation simulation and reporting without hiding scoring logic.
+
+## Source authority
+
+The PRD is the highest source of truth for product requirements. Before C3 or
+later work, read these files first:
+
+```text
+docs/source_materials/shuyuan_prd_v1_authoritative_en.md
+docs/source_materials/data_asset_quality_requirements_authoritative_en.md
+docs/source_materials/authoritative_sources_README.md
+docs/prd_consistency_audit_c3.md
+```
+
+If a working English markdown file conflicts with an original Chinese source,
+the original Chinese source under `/Users/apple/Desktop/summerIntern` wins.
+
+Old repo summaries and phase notes are not authoritative. Tests may encode
+stale assumptions and cannot override the PRD. AGENTS.md is an implementation
+guardrail, not a product authority above the PRD.
 
 ## Current implemented scope
 
 The current stable implementation includes:
 
-- `src/allocation/`: prepared allocation contracts, participant resolution, model utility construction, Shapley allocation, and allocation result contracts.
-- `src/token_weighting/`: legacy package path for medical field Shuyuan representation, deterministic rule-based Shuyuan weighting, participant-level aggregation, and adapter output into allocation inputs.
-- `src/reporting/`: local MVP-facing artifacts built from public allocation results.
+- `src/shuyuan_metering/`: canonical package for Shuyuan metering contracts,
+  the PRD formula, participant-level aggregation, and adapter output into
+  allocation inputs.
+- `src/token_weighting/`: deprecated legacy compatibility path only. It must
+  remain a small shim and must not regain independent business logic.
+- `src/allocation/`: prepared allocation contracts, participant resolution,
+  model utility construction, conditional simulation, Shapley backend support,
+  and allocation result contracts.
+- `src/quality_assessment/`: quality assessment contracts and scoring aligned
+  with the quality source.
+- `src/reporting/`: local MVP-facing artifacts built from public result objects.
 - `demo_ui/`: presentation-only local demo UI for stakeholder discussion.
 
 Stable path:
@@ -30,7 +60,9 @@ ContributionInputBatch
 Stable packages:
 
 ```text
+src/shuyuan_metering/
 src/allocation/
+src/quality_assessment/
 src/token_weighting/
 src/reporting/
 ```
@@ -42,17 +74,23 @@ Do not break the current allocation contract.
 Allowed implementation areas:
 
 ```text
+src/shuyuan_metering/
 src/allocation/
+src/quality_assessment/
 src/token_weighting/
 src/reporting/
 demo_ui/
 tests/test_allocation*.py
 tests/test_shapley_allocator.py
+tests/test_shuyuan*.py
+tests/test_quality_assessment*.py
 tests/test_token_weighting*.py
 tests/test_reporting*.py
 tests/test_demo_ui_contract.py
 docs/allocation*.md
 docs/presentation/*.md
+docs/shuyuan*.md
+docs/quality_assessment*.md
 docs/token_weighting*.md
 docs/reporting*.md
 ```
@@ -63,10 +101,12 @@ prepared allocation input contracts
 participant resolution from prepared contribution inputs
 additive model utility construction from model_utility_score
 exact Shapley allocation using the existing allocator backend
+canonical Shuyuan metering using base Shuyuan, scenario coefficient, and quality adjustment factor
 medical field Shuyuan representation
-deterministic rule-based Shuyuan weighting
-participant-level Shuyuan weight aggregation
+deterministic rule-based Shuyuan metering
+participant-level Shuyuan aggregation
 conversion into existing allocation contribution inputs
+quality assessment from the seven primary and seventeen secondary indicators
 local reporting artifacts from public AllocationResult outputs
 presentation-only demo UI for stakeholder discussion
 tests and concise documentation
@@ -76,7 +116,7 @@ tests and concise documentation
 Do not implement unless explicitly requested:
 
 frontend
-pricing
+production pricing engine
 valuation
 user-facing asset packages
 money calculation
@@ -89,12 +129,20 @@ BERT or heavyweight ML
 MAR or compliance-cap logic
 new allocation engines
 ingestion pipeline expansion
+accounting
+securitization
+crypto/token issuance
+unsupported legal certification
 
 Exception: `demo_ui/` may contain a React + TypeScript or static,
 presentation-only local demo UI. Production frontend code remains forbidden,
 including `frontend/`, `app/frontend/`, external API calls, backend upload
 parsing, database persistence, production pricing engines, valuation engines,
 MAR/compliance-cap logic, BERT, LLM, or ingestion expansion.
+
+PRD-required `计价说明` / value calculation support is not forbidden. It must be
+kept separate from a production pricing engine, accounting, securitization,
+crypto/token issuance, and unsupported legal certification.
 
 ## Coding rules
 
@@ -112,6 +160,8 @@ Keep rule logic deterministic and explainable.
 Customer-facing demo UI copy must avoid developer-style identifiers,
 snake_case, underscore-heavy labels, and code-style typography except inside
 artifact previews or technical appendix sections.
+Token is not public core terminology except in explicit negative definitions
+or legacy/deprecated shim documentation.
 
 ## Allocation module target
 
@@ -138,85 +188,88 @@ Required allocation behavior:
 - `ShapleyAllocator` implements the existing Shapley backend; it is not a new engine.
 - Metadata may be passed for traceability or resolver context, but it must not alter scoring.
 - Raw contribution totals less than or equal to zero must not fall back to hidden equal-split logic.
+- Per PRD, Shapley is a conditional allocation simulation algorithm, not an
+  unconditional final contract split.
+- Missing field-level model contribution estimate inputs must produce
+  input-insufficient / `not_applicable` behavior.
+- Shapley must not fabricate results from generic participant-level utility
+  scores.
 
-## Shuyuan weighting module target
+## Shuyuan metering module target
 
-Phase 1a migrates public terminology only. The implementation package path
-remains `src/token_weighting/` until a later phase explicitly renames it.
+The canonical implementation package path is:
 
-Create a lightweight module under:
+```text
+src/shuyuan_metering/
+```
 
+The deprecated compatibility package path is:
+
+```text
 src/token_weighting/
+```
 
-Recommended structure:
+`src/token_weighting/` must remain legacy/deprecated compatibility only. It must
+delegate to `src/shuyuan_metering/` and must not contain a second business
+implementation.
 
-src/token_weighting/
+Recommended canonical structure:
+
+```text
+src/shuyuan_metering/
   __init__.py
   schemas.py
   rules.py
   aggregator.py
   adapter.py
-
-Responsibilities:
+```
 
 schemas.py
 
-Define immutable or simple typed data structures for:
+Define immutable or simple typed data structures for the PRD Shuyuan metering
+formula, including standard fields, base Shuyuan mappings, scenario
+coefficients, quality adjustment factors, measurement inputs, measurement
+results, and participant contribution aggregation.
 
-MedicalFieldToken
-TokenWeightFactors
-WeightedMedicalToken
-ParticipantTokenContribution
+Required Shuyuan metering fields:
 
-Required Shuyuan fields:
+standard field code/name
+raw field name
+medical domain
+participant id
+sample count
+base Shuyuan
+scenario coefficient
+quality adjustment factor
+assumptions
+source_type
+evidence_level
 
-token_id
-canonical_name
-raw_field_name
-medical_domain
-participant_id
-sample_count
-metadata
+Canonical formula:
 
-Required weight factors:
+```text
+measured_shuyuan_cost = base_shuyuan * scenario_coefficient * quality_adjustment_factor
+```
 
-clinical_value_weight
-model_contribution_weight
-scarcity_weight
-
-Formula:
-
-token_weight = clinical_value_weight * model_contribution_weight * scarcity_weight
-
-No money pricing is allowed.
+Base Shuyuan must be nonnegative. Scenario coefficient and quality adjustment
+factor must be positive. Compliance risk must not be used as a pricing
+multiplier.
 
 rules.py
 
-Implement deterministic rule-based weighting.
-
-Supported scenarios:
-
-oncology
-infectious_disease
-general_clinical
-
-Generic rule expectations:
-
-tumor gene mutation fields should weigh higher in oncology
-routine blood or routine lab fields should weigh higher in infectious disease or general clinical than in oncology
-rare disease or rare field indicators should increase scarcity weight
-
-Rules must be generic and keyword/category based. They must not depend on one demo file or one hospital.
+Implement deterministic rule-based metering and compatibility rules. Rules must
+be generic and keyword/category based. They must not depend on one demo file or
+one hospital.
 
 aggregator.py
 
-Aggregate weighted tokens per participant.
+Aggregate measured Shuyuan results per participant.
 
 Expected output:
 
 participant_id
 participant_display_name if available
-total Shuyuan weight
+total measured Shuyuan cost
 sample count
 feature count
 model utility / contribution signal
@@ -242,7 +295,10 @@ quality_score
 quality_weight
 qualityweight
 
-Quality assessment may exist later as upstream governance/readiness information, but it is not a direct allocation weight in the current implementation.
+Quality assessment may feed the Shuyuan quality adjustment factor as an
+explicit upstream metering output. It must not be hidden in allocation metadata
+or added as `quality_score`, `quality_weight`, or `qualityweight` to public
+allocation inputs unless the allocation contract is explicitly changed.
 
 Allocation inputs should remain limited to:
 
@@ -320,6 +376,7 @@ Keep concise markdown documentation for:
 
 ```text
 docs/allocation_mvp_contracts.md
+docs/shuyuan_metering_contract.md
 docs/token_weighting_contract.md
 docs/reporting_contract.md
 docs/presentation/*.md
@@ -400,8 +457,11 @@ Before modifying files, every agent must read:
 
 1. AGENTS.md
 2. docs/source_materials/README.md
-3. docs/codex_refactor_plan.md
-4. The source files and tests directly related to the current phase
+3. docs/source_materials/shuyuan_prd_v1_authoritative_en.md
+4. docs/source_materials/data_asset_quality_requirements_authoritative_en.md
+5. docs/source_materials/authoritative_sources_README.md
+6. docs/codex_refactor_plan.md
+7. The source files and tests directly related to the current phase
 
 No agent may rely only on the prompt or chat history.
 

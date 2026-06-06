@@ -1,3 +1,9 @@
+SUPERSEDED / NON-AUTHORITATIVE:
+This document is retained for history only. Use:
+docs/source_materials/shuyuan_prd_v1_authoritative_en.md
+docs/source_materials/data_asset_quality_requirements_authoritative_en.md
+and the original source files under /Users/apple/Desktop/summerIntern.
+
 # 北京联通医疗大模型项目相关 Sources / Related Sources
 
 > 本文件整理当前已上传材料中的可引用来源，用于后续 PRD、项目汇报、前端 Demo、收益分配模型说明和报告撰写。  

@@ -22,10 +22,21 @@ allocation. It is not used as a direct allocation weight in the current model.
 ## Allocation Logic
 
 The model is contribution-based. Each participant is evaluated through prepared
-signals and a model utility measure, then allocated value using Shapley-style
-contribution logic. The goal is to make allocation explainable by each
-participant's contribution to the overall utility, rather than by hidden scores
-or manual weights.
+signals and a model utility measure. This can support allocation simulation, but
+it must not be presented as an unconditional final signed contract split.
+
+Per PRD, Shapley is a conditional revenue allocation simulation available when
+field-level model contribution estimate inputs exist. If those inputs are
+missing, the system should return input-insufficient / not_applicable instead
+of fabricating a Shapley result from generic participant-level utility scores.
+
+Leadership wording:
+
+```text
+Shapley 方案是有条件的收益分配模拟：只有在具备字段级模型贡献估算输入时才适用。
+如果缺少这些输入，系统应明确显示“输入不足/不适用”，不能编造结果。
+最终正式分配仍需结合谈判结果、合同约束、授权范围和人工确认。
+```
 
 Metadata is not a scoring channel. It may help identify or trace a run, but it
 must not change allocation output.
@@ -47,3 +58,4 @@ The allocation result provides:
 - Pricing engine
 - Valuation engine
 - Database or deployment integration
+- Claims that demo UI build passed unless validated in the current worktree

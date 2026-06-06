@@ -2,7 +2,8 @@
 
 `src/quality_assessment/` implements the MVP quality scoring layer for
 structured medical data assets. It is based on
-`docs/source_materials/quality_assessment_requirements.md`.
+`docs/source_materials/data_asset_quality_requirements_authoritative_en.md` and
+the original quality source under `/Users/apple/Desktop/summerIntern`.
 
 ## Dimensions
 
@@ -51,6 +52,10 @@ weights must sum to 1 inside each primary dimension.
 The calculation uses `Decimal` values and does not scan real databases or infer
 scores from hospital systems.
 
+This contract stays aligned with the source requirement that there are seven
+primary dimensions and seventeen secondary indicators. Scores remain bounded in
+`[0, 100]`, and weights must sum to 1 at each level.
+
 ## Quality Adjustment Factor
 
 `QualityAdjustmentPolicy` maps the total score to a deterministic factor:
@@ -61,6 +66,11 @@ total_quality_score >= 70 -> 1.0
 total_quality_score >= 60 -> 0.9
 total_quality_score < 60  -> 0.8
 ```
+
+The 60 <= score < 70 -> 0.9 band is an implementation assumption pending
+product approval. It must not be presented as a PRD fact unless product
+explicitly approves it. The PRD examples state `>=90 -> 1.1`, `>=70 -> 1.0`,
+and `<60 -> 0.8`.
 
 Allowed score source types are:
 
@@ -79,3 +89,5 @@ scores only. It does not integrate with real hospital databases, require real
 patient data, or use compliance risk as a pricing multiplier. Compliance and
 legal review remain permissions, approval, and audit concerns rather than a
 price factor.
+
+Compliance risk is not handled as a quality-factor multiplier.

@@ -1,3 +1,9 @@
+SUPERSEDED / NON-AUTHORITATIVE:
+This document is retained for history only. Use:
+docs/source_materials/shuyuan_prd_v1_authoritative_en.md
+docs/source_materials/data_asset_quality_requirements_authoritative_en.md
+and the original source files under /Users/apple/Desktop/summerIntern.
+
 # Data Asset Quality Assessment Requirements
 
 This document summarizes the quality-assessment source requirement for the

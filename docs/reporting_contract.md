@@ -3,6 +3,10 @@
 Reporting is the MVP-facing artifact contract for demos and local output review.
 It consumes supplied public result objects and writes deterministic local files.
 
+Current reporting is partial relative to the authoritative PRD. It must not be
+used to claim full PRD report alignment until the C3e reporting phase verifies
+the formal report names, required fields, and audit events.
+
 ## Public Inputs
 
 The legacy allocation artifact writer consumes:
@@ -57,6 +61,37 @@ audit_log.jsonl
 
 All artifacts are written only under the caller-provided output directory.
 
+## PRD Report Alignment
+
+Required PRD report/output names:
+
+- 《医疗数据价值与收益分配模拟分析报告》
+- 《医疗数据质量评估报告》
+- 《数元计量与计价说明》
+- 《收益分配计算确认书》
+- 《数据合规流通审计摘要》
+
+Required quality report fields:
+
+- 评估对象
+- 评估目的
+- 评估方法
+- 评估范围
+- 评估指标及计算方法
+- 评估实施过程
+- 评估结果
+- 质量问题分析
+- 应用场景
+- 报告使用人
+
+Required full-process audit log event types:
+
+- data upload
+- mapping modification
+- rule configuration
+- calculation run
+- report export
+
 ## Boundaries
 
 Reporting must not import allocator internals, utility builders, allocation
@@ -72,3 +107,5 @@ reporting.
 
 `compliance_audit_summary.md` is an MVP summary only. It is not a legal
 certification.
+
+The compliance summary must not claim legal certification.

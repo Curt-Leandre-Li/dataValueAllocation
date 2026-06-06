@@ -3,6 +3,10 @@
 This MVP keeps allocation boundaries explicit so the code can later grow into a
 platform without turning the current workflow into a one-off demo script.
 
+This document is partial relative to the authoritative PRD. The current stable
+`AllocationPipeline` path is a prepared-input allocation contract, not a claim
+that PRD-complete allocation simulation and final formal allocation are done.
+
 ## Current Execution Path
 
 ```text
@@ -115,8 +119,26 @@ non-negative and sum to 1. `ShapleySimulationAllocator` returns
 `not_applicable` with a reason when required field-level marginal contribution
 inputs are missing; it must not fabricate Shapley values.
 
+Per PRD, Shapley is part of allocation simulation. Shapley requires field-level
+model contribution estimate inputs and must return input-insufficient /
+`not_applicable` when those inputs are missing. Shapley must not fabricate
+results from generic participant-level utility scores and must not be described
+as the final signed contract split.
+
+Contract-ratio allocation is a separate simulation scheme. Final formal
+allocation may include negotiation results, authorization scope, fixed service
+fees, floors, caps, and manual calibration.
+
 Metadata remains trace context only and must never become a hidden scoring
 channel.
+
+Current PRD contract gaps:
+
+- fixed service fees are missing or partial;
+- floors are missing or partial;
+- caps are missing or partial;
+- manual calibration reason, adjustment magnitude, and approver are missing or
+  partial.
 
 ## Artifact Contract
 

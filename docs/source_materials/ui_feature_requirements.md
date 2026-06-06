@@ -1,3 +1,9 @@
+SUPERSEDED / NON-AUTHORITATIVE:
+This document is retained for history only. Use:
+docs/source_materials/shuyuan_prd_v1_authoritative_en.md
+docs/source_materials/data_asset_quality_requirements_authoritative_en.md
+and the original source files under /Users/apple/Desktop/summerIntern.
+
 # Shuyuan Demo UI Feature Requirements
 
 This document summarizes the UI-specific source requirements for the Shuyuan

@@ -1,41 +1,44 @@
 # Source Materials
 
-This directory contains normalized local reference inputs for future Shuyuan
-refactor phases. These files are read-only source references: implementation
-phases may read them, cite them, and update planning docs from them, but should
-not rewrite source-material content as part of business-code changes.
+This directory contains local source references for C3 and later Shuyuan PRD
+consistency work.
 
-## Source Priority Order
+## Authority Order
 
-1. `shuyuan_prd_v1.md`
-2. `quality_assessment_requirements.md`
-3. `ui_feature_requirements.md`
-4. `current_mvp_status.md`
+1. Original Chinese PRD:
+   `/Users/apple/Desktop/summerIntern/数元——医疗数据资源的科学计量、动态定价、收益分配智能平台.docx`
+2. Original Chinese quality source:
+   `/Users/apple/Desktop/summerIntern/数据资产 质量评估要求.pdf`
+3. Working PRD translation:
+   `docs/source_materials/shuyuan_prd_v1_authoritative_en.md`
+4. Working quality translation:
+   `docs/source_materials/data_asset_quality_requirements_authoritative_en.md`
 
-## Authoritative Files
+Use `shuyuan_prd_v1_authoritative_en.md` as the working PRD reference. Use
+`data_asset_quality_requirements_authoritative_en.md` for quality assessment
+requirements.
 
-- `shuyuan_prd_v1.md` is the current local Shuyuan product source summary. It
-  has priority for terminology, product positioning, Shuyuan definition, and
-  product model.
-- `quality_assessment_requirements.md` is a populated approved summary. It has
-  priority for quality dimensions and scoring.
-- `ui_feature_requirements.md` is a populated approved summary. It has priority
-  for demo UI feature requirements.
-- `current_mvp_status.md` is the current repository status snapshot for
-  refactor planning. It is authoritative only for observed repository state, not
-  product requirements.
+If a working English translation conflicts with the original Chinese source
+files, the original Chinese files win.
 
-## Missing or Placeholder Files
+## Superseded Material
 
-No source-material files in this directory are currently marked as placeholders.
+Old source summaries are superseded and retained for history only:
 
-## Rules
+- `shuyuan_prd_v1.md`
+- `quality_assessment_requirements.md`
+- `ui_feature_requirements.md`
+- `current_mvp_status.md`
 
-- Source material files are read-only reference inputs for future refactor
-  phases.
-- The Shuyuan PRD has priority for terminology and product model.
-- `quality_assessment_requirements.md` has priority for quality dimensions and
-  scoring.
-- `ui_feature_requirements.md` has priority for demo UI feature requirements.
-- Do not infer requirements beyond these source-material files during
-  implementation.
+Old repo summaries, old phase notes, AGENTS.md, tests, and implementation are
+subordinate to the authoritative PRD and quality source. Tests may encode stale
+assumptions and cannot override PRD requirements.
+
+## Current Status
+
+The current repo is not yet PRD-consistent. C3 source reset has produced
+working authoritative markdown, but C3 remediation is still in progress.
+
+If generated authoritative markdown is missing in a new worktree, regenerate it
+from the original files under `/Users/apple/Desktop/summerIntern` instead of
+using stale summaries as authority.

@@ -1,5 +1,22 @@
 # Shuyuan Refactor Plan - Phase 0 Read-Only Audit
 
+## C3 Authority Reset Notice
+
+C3 supersedes earlier source-material priority notes, ready-for-review notes,
+test-count snapshots, and demo UI build claims in this historical plan. Earlier
+validation results remain useful history only; they do not prove current PRD
+consistency.
+
+Current authority order is:
+
+1. Original Chinese PRD under `/Users/apple/Desktop/summerIntern`.
+2. Original Chinese quality source under `/Users/apple/Desktop/summerIntern`.
+3. `docs/source_materials/shuyuan_prd_v1_authoritative_en.md`.
+4. `docs/source_materials/data_asset_quality_requirements_authoritative_en.md`.
+
+Current C3 status: PRD source reset complete; PRD consistency remediation in
+progress. Do not open a PR yet based on historical readiness notes.
+
 ## 1. Current Project Module Structure
 
 Audit date: 2026-06-06.
@@ -355,6 +372,59 @@ Multi-scenario comparison module:
 - Keep all data mock/demo unless real data governance is approved.
 
 ## 8. Recommended Phased Refactor Roadmap
+
+### C3 PRD Consistency Remediation
+
+C3 work is governed by the authoritative PRD and quality source, not by old repo
+summaries or historical phase notes. P1 evolution items such as real model
+contribution integration, dynamic coefficient/pricing optimization, Nucleolus,
+and automated compliance checks are roadmap items, not C3 MVP blockers.
+
+C3a - docs/instruction truth reset:
+
+- Generate authoritative working markdown from the original Chinese sources if
+  missing.
+- Update AGENTS.md, source-material README, current status, contract docs,
+  presentation docs, and the PRD gap register.
+- Mark old source summaries as superseded.
+
+C3b - Shapley and allocation semantics:
+
+- Treat Shapley as conditional allocation simulation.
+- Require field-level model contribution estimates.
+- Return input-insufficient / not_applicable when inputs are missing.
+- Do not describe Shapley as an unconditional final signed contract split.
+
+C3c - contribution source typing and contract constraints:
+
+- Normalize source typing for measured_data, expert_estimate, and
+  contract_agreement.
+- Add or document fixed service fees, floors, caps, and manual calibration with
+  reason, adjustment magnitude, and approver.
+
+C3d - quality factor mapping disclosure:
+
+- Keep seven primary indicators and seventeen secondary indicators aligned with
+  the quality source.
+- Mark 60 <= score < 70 -> 0.9 as an implementation assumption pending product
+  approval unless product explicitly approves it.
+- Keep compliance risk out of quality-factor multiplication.
+
+C3e - PRD-formal reporting alignment:
+
+- Align reporting docs and outputs with PRD report titles and required quality
+  report fields.
+- Cover full-process audit event types: data upload, mapping modification, rule
+  configuration, calculation run, and report export.
+- Do not claim legal certification in compliance summaries.
+
+C3f - demo UI validation / commit decision:
+
+- `demo_ui` source exists as untracked files in the current worktree.
+- Do not claim npm build passed in C3 unless it is actually run in this
+  worktree and reported in the current phase result.
+- Decide whether to commit, validate, or truthfully remove demo UI claims in a
+  dedicated phase.
 
 Phase 0 - read-only audit and plan:
 
@@ -1116,11 +1186,12 @@ Commit grouping recommendation:
 5. Reporting artifacts module and tests.
 6. Demo UI source, demo UI contract tests, and generated build-ignore hygiene.
 
-Ready status:
+Historical ready status, superseded by C3:
 
-- The repository is ready for human review and commit preparation.
-- A PR is appropriate after a human reviews the large accumulated diff,
-  generated/ignored artifact state, demo UI visuals, and commit grouping.
+- The earlier repository-ready note was based on pre-C3 validation and is now
+  superseded.
+- A PR is not appropriate until C3 PRD consistency remediation is complete and
+  current validation is reported.
 
 Files requiring manual review:
 
