@@ -76,8 +76,8 @@ export const expertConfigurationDemo: ExpertConfigurationDemo = {
     {
       scoreRange: "60 ≤ 质量得分 < 70",
       factor: "0.9",
-      prdBasis: "implementation_assumption_pending_product_approval",
-      approvalStatus: "实现假设，待产品确认",
+      prdBasis: "60–70 分档为演示假设，待产品确认",
+      approvalStatus: "演示假设，待产品确认",
     },
     {
       scoreRange: "质量得分 < 60",

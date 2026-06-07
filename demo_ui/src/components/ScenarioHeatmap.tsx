@@ -18,7 +18,7 @@ export function ScenarioHeatmap({
         <p className="eyebrow">场景热度</p>
         <h2 id="scenario-heatmap-title">数元场景热度图谱</h2>
         <p>
-          selected Shuyuan：{selectedShuyuanName}。场景按调用量从高频到长尾排序。
+          当前数元：{selectedShuyuanName}。场景按调用量从高频到长尾排序。
         </p>
       </div>
       <div className="heatmap-list">

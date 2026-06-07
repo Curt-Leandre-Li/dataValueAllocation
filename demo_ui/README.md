@@ -1,28 +1,27 @@
-# React Demo UI
+# Shuyuan Demo UI
 
 ## Purpose
 
-This React + TypeScript demo UI is designed for healthcare data assetization
-stakeholder discussions. It treats Shuyuan as medical data-field contribution
-metering units, not language-model text units, crypto assets, securities, or
-ownership certificates.
+This React + TypeScript demo UI is a static, browser-only presentation surface
+for healthcare data assetization stakeholder discussions. It treats Shuyuan as
+medical data-field contribution metering units, not language-model text units,
+crypto assets, securities, or ownership certificates.
 
-This is not a production frontend. It is a local presentation surface under
-`demo_ui/` only.
+This is not a production frontend. It does not require or start a backend
+server, database, authentication service, deployment service, or external API.
 
-## Launch Command
+## Local Launch
 
 Install dependencies once:
 
 ```bash
-cd demo_ui
-npm install
+npm --prefix demo_ui install
 ```
 
-Run the live demo:
+Run the local demo:
 
 ```bash
-npm run dev
+npm --prefix demo_ui run dev
 ```
 
 Then open:
@@ -31,10 +30,10 @@ Then open:
 http://127.0.0.1:5173
 ```
 
-Run a LAN demo for another device on the same network:
+## LAN Launch
 
 ```bash
-npm run dev:lan
+npm --prefix demo_ui run dev:lan
 ```
 
 Then open the host machine address on port 3000.
@@ -42,6 +41,9 @@ Then open the host machine address on port 3000.
 ```text
 http://<host-lan-ip>:3000
 ```
+
+The LAN command still runs only the static Vite demo UI. It does not expose a
+backend service.
 
 ## What Is Implemented
 
@@ -57,6 +59,24 @@ http://<host-lan-ip>:3000
 - A 30% / 40% / 30% revenue pool visualization.
 - Mock hospital contribution allocation from Shuyuan contribution share.
 - Quality readiness metadata as non-pricing context.
+- Client-side demo downloads generated from the current page state:
+  - simulated analysis report Markdown;
+  - simulated allocation results CSV;
+  - simulated run summary JSON.
+
+## What Is Simulated
+
+- Medical scenarios, Shuyuan fields, base Shuyuan values, scenario coefficients,
+  and quality factors are static demonstration data.
+- Record counts, Shuyuan unit price, revenue pools, and hospital allocations are
+  browser-side calculations for presentation only.
+- The Shapley panel is an explanatory simulation. Formal Shapley allocation
+  remains input-insufficient when field-level marginal contribution inputs are
+  missing.
+- Downloaded artifacts are generated in the browser from the current static page
+  state. They are labeled simulated/demo and are not backend report outputs.
+- The UI does not contain real patient information, real hospital data, final
+  contract terms, or legal compliance certification.
 
 ## What Is Not Implemented
 
@@ -71,6 +91,23 @@ http://<host-lan-ip>:3000
 - No real field catalog upload, data dictionary upload, authorization
   registration, or desensitization registration.
 - No legal certification or final contract split confirmation.
+
+## Report Download Behavior
+
+The "报告下载 / 演示材料" panel creates files in the browser with `Blob`
+downloads. No file is requested from a backend and no generated report is stored
+by the app.
+
+Generated files:
+
+```text
+demo_simulated_analysis_report.md
+demo_simulated_allocation_results.csv
+demo_simulated_run_summary.json
+```
+
+Use these files only as meeting materials. They are not formal system reports or
+contract confirmation documents.
 
 ## Local Artifact Hygiene
 
@@ -93,20 +130,45 @@ artifacts exist locally, treat them as disposable local output only.
 Main page labels should use presentation-friendly business wording and avoid
 raw backend internals. Technical names should stay out of the main demo story.
 
-## Three-Minute Walkthrough
+## Monday Demo Presenter Checklist
+
+Before the meeting:
+
+1. Run `npm --prefix demo_ui run dev` for local presentation, or
+   `npm --prefix demo_ui run dev:lan` for a LAN device.
+2. Open the demo URL and confirm the hero disclaimer says it is static simulated
+   data with no real patient information.
+3. Preselect the target scenario and verify the Shuyuan cards, heatmap, Shapley
+   explainer, allocation comparison, and report download panel are visible.
+4. Click each download button once and confirm the filenames clearly say
+   `demo_simulated`.
+5. Prepare one verbal disclaimer: "本页面是静态模拟演示，不连接后端，不包含真实患者信息，也不是最终合同分成。"
+
+Suggested walkthrough:
 
 1. Choose one of the three temporary medical scenarios.
 2. Adjust record count and Shuyuan unit price to show immediate metering changes.
 3. Select or deselect field Shuyuan cards and explain how Shuyuan volume changes.
-4. Show the estimated price and 30% / 40% / 30% revenue pool split.
-5. Explain that mock hospital allocation uses Shuyuan contribution share.
-6. Walk through the process timeline from raw data to revenue allocation.
-7. Show the PRD expert configuration and resource/compliance boundary panels.
-8. Close with quality readiness as metadata and the explicit implementation
+4. Download the simulated Markdown, CSV, and JSON materials and explain they are
+   generated in-browser from the current static state.
+5. Walk through Shapley as a simulated marginal-contribution explanation, while
+   keeping formal backend Shapley output marked input-insufficient when field
+   inputs are missing.
+6. Show the estimated price and 30% / 40% / 30% revenue pool split.
+7. Explain that mock hospital allocation uses Shuyuan contribution share.
+8. Walk through the process timeline from raw data to revenue allocation.
+9. Show the PRD expert configuration and resource/compliance boundary panels.
+10. Close with quality readiness as context and the explicit implementation
    boundaries.
 
 ## Validation Notes
 
-Use `npm run test` and `npm run build` for this local demo. There is currently
-no `lint` script in `package.json`; C3f records that status instead of adding a
-new package script.
+Use these commands for this local demo:
+
+```bash
+npm --prefix demo_ui run test
+npm --prefix demo_ui run build
+```
+
+There is currently no `lint` script in `package.json`; C3f records that status
+instead of adding a new package script.

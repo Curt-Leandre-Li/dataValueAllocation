@@ -5,6 +5,7 @@ import { HospitalContributionChart } from "./components/HospitalContributionChar
 import { MetricCard } from "./components/MetricCard";
 import { ProcessTimeline } from "./components/ProcessTimeline";
 import { QualityReadinessPanel } from "./components/QualityReadinessPanel";
+import { ReportDownloadPanel } from "./components/ReportDownloadPanel";
 import { RevenueSplitChart } from "./components/RevenueSplitChart";
 import { RegistrationBoundaryPanel } from "./components/RegistrationBoundaryPanel";
 import { ScenarioSelector } from "./components/ScenarioSelector";
@@ -265,6 +266,14 @@ function App() {
           value={calculation.pools.applicationPool}
         />
       </section>
+
+      <ReportDownloadPanel
+        calculation={calculation}
+        recordCount={recordCount}
+        scenario={scenario}
+        selectedShuyuanItems={selectedShuyuanItems}
+        shuyuanUnitPrice={shuyuanUnitPrice}
+      />
 
       <ShapleyContributionExplainer demo={shapleyContributionDemo} />
 
