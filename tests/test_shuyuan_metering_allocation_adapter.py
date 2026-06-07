@@ -149,7 +149,7 @@ def test_generated_contribution_inputs_are_pipeline_compatible() -> None:
         constraints={"minimum_feature_count": 1},
     )
 
-    pipeline = AllocationPipeline(
+    pipeline = AllocationPipeline.for_legacy_prepared_utility(
         participant_resolver=PassThroughParticipantResolver(),
         utility_function_builder=ModelUtilityFunctionBuilder(),
         allocator=UtilityEchoAllocator(),
