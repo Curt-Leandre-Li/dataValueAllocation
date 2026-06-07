@@ -38,6 +38,9 @@ def _without_metadata(allocation_input: ContributionInputBatch) -> ContributionI
                 sample_count=participant_input.sample_count,
                 feature_count=participant_input.feature_count,
                 model_utility_score=participant_input.model_utility_score,
+                contribution_source_type=participant_input.contribution_source_type,
+                contribution_source_label=participant_input.contribution_source_label,
+                source_assumption=participant_input.source_assumption,
             )
             for participant_input in allocation_input.participant_inputs
         ),
@@ -87,6 +90,36 @@ class AllocationPipeline:
     utility_function_builder: UtilityFunctionBuilder
     allocator: BaseAllocator
     prd_shapley_semantics: bool = False
+
+    @classmethod
+    def for_prd_simulation(
+        cls,
+        *,
+        participant_resolver: BaseParticipantResolver,
+        utility_function_builder: UtilityFunctionBuilder,
+        allocator: BaseAllocator,
+    ) -> "AllocationPipeline":
+        return cls(
+            participant_resolver=participant_resolver,
+            utility_function_builder=utility_function_builder,
+            allocator=allocator,
+            prd_shapley_semantics=True,
+        )
+
+    @classmethod
+    def for_legacy_prepared_utility(
+        cls,
+        *,
+        participant_resolver: BaseParticipantResolver,
+        utility_function_builder: UtilityFunctionBuilder,
+        allocator: BaseAllocator,
+    ) -> "AllocationPipeline":
+        return cls(
+            participant_resolver=participant_resolver,
+            utility_function_builder=utility_function_builder,
+            allocator=allocator,
+            prd_shapley_semantics=False,
+        )
 
     def validate_allocation_inputs(self, allocation_input: ContributionInputBatch) -> None:
         if allocation_input is None:

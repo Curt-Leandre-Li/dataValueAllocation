@@ -168,7 +168,7 @@ def test_shuyuan_metering_feeds_real_allocation_pipeline_components() -> None:
         },
     )
 
-    pipeline = AllocationPipeline(
+    pipeline = AllocationPipeline.for_legacy_prepared_utility(
         participant_resolver=ParticipantInputResolver(),
         utility_function_builder=ModelUtilityFunctionBuilder(),
         allocator=ShapleyAllocator(),
@@ -195,11 +195,10 @@ def test_shuyuan_metering_feeds_real_allocation_pipeline_components() -> None:
 
 
 def test_pipeline_prd_shapley_semantics_rejects_generic_utility_inputs() -> None:
-    pipeline = AllocationPipeline(
+    pipeline = AllocationPipeline.for_prd_simulation(
         participant_resolver=ParticipantInputResolver(),
         utility_function_builder=ModelUtilityFunctionBuilder(),
         allocator=ShapleyAllocator(),
-        prd_shapley_semantics=True,
     )
     allocation_input = ContributionInputBatch(
         participant_inputs=(
@@ -221,11 +220,10 @@ def test_pipeline_prd_shapley_semantics_rejects_generic_utility_inputs() -> None
 
 
 def test_pipeline_prd_shapley_semantics_accepts_explicit_field_level_source() -> None:
-    pipeline = AllocationPipeline(
+    pipeline = AllocationPipeline.for_prd_simulation(
         participant_resolver=ParticipantInputResolver(),
         utility_function_builder=ModelUtilityFunctionBuilder(),
         allocator=ShapleyAllocator(),
-        prd_shapley_semantics=True,
     )
     allocation_input = ContributionInputBatch(
         participant_inputs=(
@@ -281,3 +279,30 @@ def test_shuyuan_metering_adapter_feeds_weighted_allocation_without_shapley() ->
     assert result.status == "applicable"
     assert result.total_allocated == 120
     assert sum(allocation.allocated_amount for allocation in result.allocations) == 120
+
+
+def test_legacy_prepared_utility_pipeline_requires_explicit_legacy_factory() -> None:
+    pipeline = AllocationPipeline.for_legacy_prepared_utility(
+        participant_resolver=ParticipantInputResolver(),
+        utility_function_builder=ModelUtilityFunctionBuilder(),
+        allocator=ShapleyAllocator(),
+    )
+    allocation_input = ContributionInputBatch(
+        participant_inputs=(
+            contribution_input("participant-1", 2.0),
+            contribution_input("participant-2", 6.0),
+        ),
+        total_amount=80.0,
+    )
+
+    result = pipeline.run(allocation_input)
+
+    assert result.total_allocated_amount == pytest.approx(80.0)
+    assert (
+        result.diagnostics["pipeline_semantics"]
+        == "legacy_prepared_utility_allocation"
+    )
+    assert (
+        result.diagnostics["shapley_simulation_status"]
+        == "not_prd_shapley_simulation"
+    )

@@ -123,7 +123,7 @@ class MetadataSensitiveShapleyAllocator(ShapleyAllocator):
 
 
 def build_static_pipeline() -> AllocationPipeline:
-    return AllocationPipeline(
+    return AllocationPipeline.for_legacy_prepared_utility(
         participant_resolver=PassThroughParticipantResolver(),
         utility_function_builder=StaticUtilityFunctionBuilder(),
         allocator=StaticShapleyAllocator(),
@@ -187,7 +187,7 @@ def test_pipeline_accepts_contribution_input_batch_and_returns_allocation_result
 
 
 def test_metadata_does_not_affect_allocation_output() -> None:
-    pipeline = AllocationPipeline(
+    pipeline = AllocationPipeline.for_legacy_prepared_utility(
         participant_resolver=MetadataSensitiveParticipantResolver(),
         utility_function_builder=MetadataSensitiveUtilityFunctionBuilder(),
         allocator=MetadataSensitiveShapleyAllocator(),
@@ -233,7 +233,7 @@ def test_pipeline_and_allocator_skeletons_support_minimal_instantiation() -> Non
     resolver = StubParticipantResolver()
     utility_builder = StubUtilityFunctionBuilder()
     allocator = ShapleyAllocator()
-    pipeline = AllocationPipeline(
+    pipeline = AllocationPipeline.for_prd_simulation(
         participant_resolver=resolver,
         utility_function_builder=utility_builder,
         allocator=allocator,
