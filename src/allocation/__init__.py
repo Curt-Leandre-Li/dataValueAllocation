@@ -7,8 +7,10 @@ from .allocation_pipeline import (
 from .allocation_result import AllocationResult, ParticipantAllocationResult
 from .base import AllocationInput, AllocationOutput, BaseAllocator
 from .contribution_inputs import (
+    ContributionSourceType,
     ContributionInputBatch,
     ParticipantContributionInput,
+    VALID_CONTRIBUTION_SOURCE_TYPES,
 )
 from .participant_resolver import (
     AllocationParticipant,
@@ -28,8 +30,14 @@ from .simulation import (
     AllocationSchemeResult,
     AllocationSimulationRequest,
     AllocationSimulationResult,
+    ContractConstraintSet,
     ContractRatioAllocator,
+    FixedServiceFee,
+    ManualAdjustment,
+    ParticipantCap,
+    ParticipantFloor,
     ParticipantSchemeAllocation,
+    ServiceFeeAllocation,
     ShapleySimulationAllocator,
     WeightedContributionAllocator,
     run_allocation_simulation,
@@ -55,11 +63,17 @@ __all__ = [
     "BaseAllocator",
     "BaseParticipantResolver",
     "CoalitionUtilityFunction",
+    "ContractConstraintSet",
     "ContractRatioAllocator",
     "ContributionInputBatch",
+    "ContributionSourceType",
+    "FixedServiceFee",
+    "ManualAdjustment",
     "ModelUtilityFunctionBuilder",
     "ParticipantAllocationResult",
+    "ParticipantCap",
     "ParticipantContributionInput",
+    "ParticipantFloor",
     "ParticipantInputResolver",
     "ParticipantSchemeAllocation",
     "ParticipantResolutionRequest",
@@ -75,7 +89,9 @@ __all__ = [
     "ShapleyAllocationInput",
     "ShapleyAllocator",
     "ShapleySimulationAllocator",
+    "ServiceFeeAllocation",
     "UtilityFunctionBuilder",
+    "VALID_CONTRIBUTION_SOURCE_TYPES",
     "WeightedContributionAllocator",
     "run_allocation_simulation",
 ]
