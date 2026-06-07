@@ -23,6 +23,7 @@ from allocation.shapley_allocator import ShapleyAllocator
 from allocation.utility_function import ModelUtilityFunctionBuilder
 from reporting import (
     AllocationArtifactPaths,
+    PRD_SIMULATION_REPORT_TITLE,
     build_metrics,
     build_run_summary,
     build_source_level_rows,
@@ -211,6 +212,12 @@ def test_markdown_report_contains_participant_rows_and_totals() -> None:
     assert "- Total allocated amount: 100.0" in report
     assert "| participant-2 | Participant Two | 3.0 | 0.3 | 30.0 |" in report
     assert "| participant-1 | Participant One | 7.0 | 0.7 | 70.0 |" in report
+
+
+def test_default_demo_summary_uses_prd_simulation_report_title() -> None:
+    report = render_demo_summary_report(sample_allocation_result())
+
+    assert report.startswith(f"# {PRD_SIMULATION_REPORT_TITLE}\n")
 
 
 def test_write_allocation_artifacts_writes_exactly_expected_files(

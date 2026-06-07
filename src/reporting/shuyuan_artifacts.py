@@ -10,6 +10,11 @@ from typing import Any, Iterable, Mapping
 from .artifacts import write_allocation_artifacts
 from .schemas import (
     AuditLogEntry,
+    PRD_ALLOCATION_CONFIRMATION_TITLE,
+    PRD_COMPLIANCE_AUDIT_TITLE,
+    PRD_QUALITY_REPORT_TITLE,
+    PRD_SHUYUAN_METERING_TITLE,
+    QUALITY_REPORT_REQUIRED_FIELDS,
     ReportAssumption,
     ReportingArtifactManifest,
     ShuyuanReportingBundle,
@@ -34,7 +39,23 @@ SIMULATION_FIELDNAMES = (
     "participant_source",
     "allocated_amount",
     "normalized_share",
+    "contribution_source_type",
+    "contribution_source_label",
+    "source_assumption",
+    "service_fee_recipient",
+    "service_fee_amount",
+    "service_fee_reason",
+    "manual_adjustment_delta",
+    "manual_adjustment_reason",
+    "manual_adjustment_approver",
+    "floor_amount",
+    "cap_amount",
+    "constraint_diagnostics",
     "not_applicable_reason",
+)
+
+QUALITY_FACTOR_60_70_ASSUMPTION_CODE = (
+    "implementation_assumption_pending_product_approval"
 )
 
 
@@ -94,18 +115,22 @@ def write_shuyuan_reporting_artifacts(
     _write_audit_log(
         artifact_paths["audit_log.jsonl"],
         artifact_paths,
-        run_id=bundle.run.run_id,
+        bundle,
     )
     return ReportingArtifactManifest(artifact_paths=artifact_paths)
 
 
 def render_quality_assessment_report(bundle: ShuyuanReportingBundle) -> str:
     lines = [
-        "# Quality Assessment Report",
+        f"# {PRD_QUALITY_REPORT_TITLE}",
         "",
         f"Run ID: {bundle.run.run_id}",
         f"Scenario: {_format_optional(bundle.run.scenario)}",
         f"Demo/simulated disclosure: {bundle.run.data_disclosure}",
+        "",
+        "## Required PRD Quality Report Fields",
+        "",
+        *_quality_report_field_lines(bundle),
         "",
     ]
     quality_result = bundle.quality_result
@@ -126,6 +151,8 @@ def render_quality_assessment_report(bundle: ShuyuanReportingBundle) -> str:
             f"{_format_value(quality_result.quality_adjustment_factor)}",
             f"Adjustment policy: {quality_result.adjustment_policy_code}",
             f"Adjustment source type: {quality_result.adjustment_source_type}",
+            "Score bounds: [0, 100]",
+            "Weighted aggregation basis: supplied public QualityAssessmentResult.",
             "",
             "## Dimension Summary",
             "",
@@ -136,15 +163,24 @@ def render_quality_assessment_report(bundle: ShuyuanReportingBundle) -> str:
             f"- {dimension_name}: {_format_value(dimension_score.score)} "
             f"(weight {_format_value(dimension_score.weight)})"
         )
+        for metric_score in dimension_score.metric_scores:
+            lines.append(
+                f"  - {metric_score.indicator_name}: "
+                f"{_format_value(metric_score.score)} "
+                f"(weight {_format_value(metric_score.weight)})"
+            )
 
     lines.extend(("", "## Assumptions", ""))
-    lines.extend(f"- {assumption}" for assumption in quality_result.assumptions)
+    if quality_result.assumptions:
+        lines.extend(f"- {assumption}" for assumption in quality_result.assumptions)
+    else:
+        lines.append("- no quality assumptions supplied")
     return "\n".join(lines) + "\n"
 
 
 def render_shuyuan_metering_statement(bundle: ShuyuanReportingBundle) -> str:
     lines = [
-        "# Shuyuan Metering Statement",
+        f"# {PRD_SHUYUAN_METERING_TITLE}",
         "",
         f"Run ID: {bundle.run.run_id}",
         f"Demo/simulated disclosure: {bundle.run.data_disclosure}",
@@ -187,13 +223,15 @@ def render_shuyuan_metering_statement(bundle: ShuyuanReportingBundle) -> str:
 def render_allocation_confirmation_statement(bundle: ShuyuanReportingBundle) -> str:
     selected_scheme = _selected_scheme(bundle)
     lines = [
-        "# Allocation Confirmation Statement",
+        f"# {PRD_ALLOCATION_CONFIRMATION_TITLE}",
         "",
         f"Run ID: {bundle.run.run_id}",
         f"Demo/simulated disclosure: {bundle.run.data_disclosure}",
         "",
         "This statement summarizes supplied allocation results. "
         "No calculations are run here.",
+        "Contribution source type is provenance only and is not used here as a "
+        "hidden scoring multiplier.",
         "",
     ]
     if selected_scheme is None:
@@ -202,6 +240,8 @@ def render_allocation_confirmation_statement(bundle: ShuyuanReportingBundle) -> 
                 "Selected scheme: not available",
                 "Total allocated: not available",
                 "Status: not available",
+                "",
+                "Contract constraints: no contract constraints configured.",
             )
         )
         return "\n".join(lines) + "\n"
@@ -217,35 +257,67 @@ def render_allocation_confirmation_statement(bundle: ShuyuanReportingBundle) -> 
     )
     if selected_scheme.not_applicable_reason:
         lines.append(f"Not applicable reason: {selected_scheme.not_applicable_reason}")
+
+    lines.extend(("", "## Contract Constraints", ""))
+    constraint_lines = _scheme_constraint_lines(selected_scheme)
+    if constraint_lines:
+        lines.extend(constraint_lines)
+    else:
+        lines.append("No contract constraints configured.")
+
+    lines.extend(("", "## Participant Provenance and Adjustments", ""))
+    if selected_scheme.allocations:
+        for allocation in selected_scheme.allocations:
+            lines.extend(_allocation_detail_lines(allocation))
+    else:
+        lines.append("No participant allocation rows are supplied for this scheme.")
+
+    diagnostic_lines = _non_selected_scheme_diagnostic_lines(bundle, selected_scheme)
+    if diagnostic_lines:
+        lines.extend(("", "## Other Scheme Diagnostics", ""))
+        lines.extend(diagnostic_lines)
     return "\n".join(lines) + "\n"
 
 
 def render_compliance_audit_summary(bundle: ShuyuanReportingBundle) -> str:
     return (
-        "# Compliance Audit Summary\n"
+        f"# {PRD_COMPLIANCE_AUDIT_TITLE}\n"
         "\n"
         f"Run ID: {bundle.run.run_id}\n"
         f"Demo/simulated disclosure: {bundle.run.data_disclosure}\n"
         "\n"
-        "This summary is not a legal certification. It records local MVP "
-        "reporting assumptions, simulated-data status, source types, and "
-        "artifact generation boundaries for review.\n"
+        "This summary is not a legal certification. It is a compliance review "
+        "support artifact that records local MVP reporting assumptions, "
+        "simulated-data status, source types, and artifact generation boundaries "
+        "for review.\n"
         "\n"
         "- No real patient data is asserted.\n"
         "- No hospital integration is asserted.\n"
-        "- No production compliance approval is asserted.\n"
+        "- No final compliance decision is asserted.\n"
     )
 
 
 def build_assumptions_payload(bundle: ShuyuanReportingBundle) -> dict[str, object]:
     assumptions = list(_collect_assumptions(bundle))
-    source_types = sorted({assumption.source_type for assumption in assumptions})
+    contribution_source_types = sorted(_contribution_source_types(bundle))
+    source_types = sorted(
+        {assumption.source_type for assumption in assumptions}
+        | set(contribution_source_types)
+    )
     return {
         "run_id": bundle.run.run_id,
         "scenario": bundle.run.scenario,
         "is_demo_data": bundle.run.is_demo_data,
         "data_disclosure": bundle.run.data_disclosure,
         "source_types": source_types,
+        "contribution_source_types": contribution_source_types,
+        "quality_factor_assumptions": sorted(
+            {
+                assumption.text
+                for assumption in assumptions
+                if assumption.text == QUALITY_FACTOR_60_70_ASSUMPTION_CODE
+            }
+        ),
         "assumptions": [asdict(assumption) for assumption in assumptions],
     }
 
@@ -317,6 +389,18 @@ def _collect_assumptions(
                         source_type="public_result",
                     )
                 )
+            for allocation in scheme.allocations:
+                if allocation.source_assumption:
+                    assumptions.append(
+                        ReportAssumption(
+                            category=(
+                                "allocation_contribution_source:"
+                                f"{allocation.participant_id}"
+                            ),
+                            text=allocation.source_assumption,
+                            source_type=allocation.contribution_source_type,
+                        )
+                    )
     return tuple(assumptions)
 
 
@@ -334,19 +418,36 @@ def _write_allocation_simulation_comparison(
         writer.writerows(_simulation_rows(bundle.allocation_simulation_result))
 
 
+class _MissingScheme:
+    def __init__(
+        self,
+        *,
+        scheme_id: str,
+        scheme_name: str,
+        allocator_type: str,
+        status: str,
+        not_applicable_reason: str,
+    ) -> None:
+        self.scheme_id = scheme_id
+        self.scheme_name = scheme_name
+        self.allocator_type = allocator_type
+        self.status = status
+        self.not_applicable_reason = not_applicable_reason
+        self.service_fee_allocations = ()
+
+
 def _simulation_rows(simulation_result: object | None) -> tuple[dict[str, str], ...]:
     if simulation_result is None:
         return (
-            {
-                "scheme_id": "",
-                "scheme_name": "",
-                "allocator_type": "",
-                "status": "not_applicable",
-                "participant_source": "",
-                "allocated_amount": "",
-                "normalized_share": "",
-                "not_applicable_reason": "allocation simulation result not provided",
-            },
+            _scheme_row(
+                _MissingScheme(
+                    scheme_id="",
+                    scheme_name="",
+                    allocator_type="",
+                    status="not_applicable",
+                    not_applicable_reason="allocation simulation result not provided",
+                )
+            ),
         )
 
     rows: list[dict[str, str]] = []
@@ -360,6 +461,7 @@ def _simulation_rows(simulation_result: object | None) -> tuple[dict[str, str], 
 
 
 def _scheme_row(scheme: object, allocation: object | None = None) -> dict[str, str]:
+    diagnostics = {} if allocation is None else dict(allocation.diagnostics)
     return {
         "scheme_id": scheme.scheme_id,
         "scheme_name": scheme.scheme_name,
@@ -374,8 +476,63 @@ def _scheme_row(scheme: object, allocation: object | None = None) -> dict[str, s
         "normalized_share": (
             "" if allocation is None else _format_value(allocation.normalized_share)
         ),
+        "contribution_source_type": (
+            "" if allocation is None else allocation.contribution_source_type
+        ),
+        "contribution_source_label": (
+            "" if allocation is None else allocation.contribution_source_label
+        ),
+        "source_assumption": (
+            "" if allocation is None else allocation.source_assumption
+        ),
+        "service_fee_recipient": _service_fee_value(scheme, "recipient_id"),
+        "service_fee_amount": _service_fee_value(scheme, "amount"),
+        "service_fee_reason": _service_fee_value(scheme, "reason"),
+        "manual_adjustment_delta": _diagnostic_value(
+            diagnostics,
+            "manual_adjustment_delta",
+        ),
+        "manual_adjustment_reason": _diagnostic_value(
+            diagnostics,
+            "manual_adjustment_reason",
+        ),
+        "manual_adjustment_approver": _diagnostic_value(
+            diagnostics,
+            "manual_adjustment_approver",
+        ),
+        "floor_amount": _diagnostic_value(diagnostics, "floor_minimum"),
+        "cap_amount": _diagnostic_value(diagnostics, "cap_maximum"),
+        "constraint_diagnostics": _constraint_diagnostics(scheme, diagnostics),
         "not_applicable_reason": scheme.not_applicable_reason,
     }
+
+
+def _service_fee_value(scheme: object, attribute_name: str) -> str:
+    service_fees = getattr(scheme, "service_fee_allocations", ())
+    values = (
+        _format_value(getattr(service_fee, attribute_name))
+        for service_fee in service_fees
+    )
+    return " | ".join(value for value in values if value)
+
+
+def _diagnostic_value(diagnostics: Mapping[str, object], key: str) -> str:
+    value = diagnostics.get(key)
+    return "" if value is None else _format_value(value)
+
+
+def _constraint_diagnostics(
+    scheme: object,
+    diagnostics: Mapping[str, object],
+) -> str:
+    fragments: list[str] = [
+        f"{key}: {_format_value(value)}"
+        for key, value in sorted(diagnostics.items())
+        if key
+    ]
+    if scheme.not_applicable_reason:
+        fragments.append(scheme.not_applicable_reason)
+    return " | ".join(fragments)
 
 
 def _selected_scheme(bundle: ShuyuanReportingBundle) -> object | None:
@@ -392,21 +549,170 @@ def _selected_scheme(bundle: ShuyuanReportingBundle) -> object | None:
     return next(iter(simulation_result.scheme_results), None)
 
 
+def _quality_report_field_lines(bundle: ShuyuanReportingBundle) -> list[str]:
+    field_values = dict(bundle.quality_report_fields)
+    lines: list[str] = []
+    for field_key, label in QUALITY_REPORT_REQUIRED_FIELDS:
+        value = field_values.get(field_key)
+        if value is None:
+            value = (
+                "not_provided_in_demo: reporting input did not supply this "
+                "field, so no real assessment fact is fabricated."
+            )
+        lines.append(f"- {field_key} / {label}: {value}")
+    return lines
+
+
+def _scheme_constraint_lines(scheme: object) -> list[str]:
+    lines: list[str] = []
+    service_fees = tuple(getattr(scheme, "service_fee_allocations", ()))
+    if service_fees:
+        lines.append("Fixed service fees:")
+        for service_fee in service_fees:
+            lines.append(
+                "- "
+                f"{service_fee.recipient_id}: {_format_value(service_fee.amount)} "
+                f"({service_fee.reason})"
+            )
+
+    diagnostic_lines = []
+    for allocation in getattr(scheme, "allocations", ()):
+        diagnostics = dict(allocation.diagnostics)
+        for key in (
+            "floor_minimum",
+            "cap_maximum",
+            "manual_adjustment_delta",
+            "manual_adjustment_reason",
+            "manual_adjustment_approver",
+        ):
+            if key in diagnostics:
+                diagnostic_lines.append(
+                    f"- {allocation.participant_id} {key}: "
+                    f"{_format_value(diagnostics[key])}"
+                )
+    if diagnostic_lines:
+        lines.append("Participant floor/cap/manual adjustment diagnostics:")
+        lines.extend(diagnostic_lines)
+    return lines
+
+
+def _allocation_detail_lines(allocation: object) -> list[str]:
+    lines = [
+        f"- {allocation.participant_id}: "
+        f"amount {_format_value(allocation.allocated_amount)}, "
+        f"share {_format_value(allocation.normalized_share)}",
+        f"  - contribution_source_type: {allocation.contribution_source_type}",
+    ]
+    if allocation.contribution_source_label:
+        lines.append(f"  - contribution_source_label: {allocation.contribution_source_label}")
+    if allocation.source_assumption:
+        lines.append(f"  - source_assumption: {allocation.source_assumption}")
+    for key, value in sorted(dict(allocation.diagnostics).items()):
+        lines.append(f"  - {key}: {_format_value(value)}")
+    return lines
+
+
+def _non_selected_scheme_diagnostic_lines(
+    bundle: ShuyuanReportingBundle,
+    selected_scheme: object,
+) -> list[str]:
+    simulation_result = bundle.allocation_simulation_result
+    if simulation_result is None:
+        return []
+    lines: list[str] = []
+    for scheme in simulation_result.scheme_results:
+        if scheme.scheme_id == selected_scheme.scheme_id:
+            continue
+        if scheme.not_applicable_reason:
+            lines.append(f"- {scheme.scheme_id}: {scheme.not_applicable_reason}")
+    return lines
+
+
+def _contribution_source_types(bundle: ShuyuanReportingBundle) -> set[str]:
+    source_types: set[str] = set()
+    simulation_result = bundle.allocation_simulation_result
+    if simulation_result is None:
+        return source_types
+    for scheme in simulation_result.scheme_results:
+        for allocation in scheme.allocations:
+            source_types.add(allocation.contribution_source_type)
+    return source_types
+
+
 def _write_audit_log(
     path: Path,
     artifact_paths: Mapping[str, Path],
-    *,
-    run_id: str,
+    bundle: ShuyuanReportingBundle,
 ) -> None:
-    entries = tuple(
+    artifact_names = ", ".join(sorted(artifact_paths))
+    entries = (
         AuditLogEntry(
-            event_type="artifact_written",
-            artifact_name=artifact_name,
-            path=artifact_path.name,
-            run_id=run_id,
-            message=f"Wrote local MVP artifact {artifact_name}.",
-        )
-        for artifact_name, artifact_path in sorted(artifact_paths.items())
+            event_type="data_upload",
+            run_id=bundle.run.run_id,
+            sequence=1,
+            actor_type="demo_system",
+            object_type="data_source",
+            object_label="supplied public reporting bundle",
+            description=(
+                "No real data upload occurred in this reporting run; reporting "
+                "consumed supplied public result objects."
+            ),
+            status="not_executed_in_demo",
+            assumptions=(bundle.run.data_disclosure,),
+        ),
+        AuditLogEntry(
+            event_type="mapping_modification",
+            run_id=bundle.run.run_id,
+            sequence=2,
+            actor_type="demo_system",
+            object_type="field_mapping",
+            object_label="not executed in local reporting MVP",
+            description=(
+                "Field mapping modification is represented by the audit schema "
+                "but was not performed by reporting."
+            ),
+            status="not_executed_in_demo",
+        ),
+        AuditLogEntry(
+            event_type="rule_configuration",
+            run_id=bundle.run.run_id,
+            sequence=3,
+            actor_type="demo_system",
+            object_type="rule_configuration",
+            object_label="supplied upstream public contracts",
+            description=(
+                "Reporting records upstream rule/configuration assumptions and "
+                "does not configure allocation, quality, or Shuyuan rules."
+            ),
+            status="not_executed_in_demo",
+        ),
+        AuditLogEntry(
+            event_type="calculation_run",
+            run_id=bundle.run.run_id,
+            sequence=4,
+            actor_type="demo_system",
+            object_type="public_result_bundle",
+            object_label="ShuyuanReportingBundle",
+            description=(
+                "Reporting summarized supplied public results without recomputing "
+                "allocation, quality scoring, or Shuyuan metering."
+            ),
+            status="completed",
+            assumptions=tuple(assumption.text for assumption in bundle.assumptions),
+        ),
+        AuditLogEntry(
+            event_type="report_export",
+            run_id=bundle.run.run_id,
+            sequence=5,
+            actor_type="demo_system",
+            object_type="artifact_manifest",
+            object_label="local MVP reporting artifacts",
+            description=f"Exported reporting artifacts: {artifact_names}.",
+            status="completed",
+            artifact_name="reporting_manifest",
+            path=".",
+            message="Wrote local MVP reporting artifact set.",
+        ),
     )
     path.write_text(
         "".join(json.dumps(asdict(entry), sort_keys=True) + "\n" for entry in entries),

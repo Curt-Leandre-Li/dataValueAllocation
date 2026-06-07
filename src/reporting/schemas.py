@@ -8,14 +8,57 @@ from typing import Mapping
 REPORT_SOURCE_TYPES = frozenset(
     {
         "contract_assumption",
+        "contract_agreement",
         "demo_fixture",
         "expert_config",
         "expert_estimate",
+        "measured_data",
         "model_import",
         "public_result",
         "reporting_input",
         "rule_check",
     }
+)
+
+PRD_SIMULATION_REPORT_TITLE = "《医疗数据价值与收益分配模拟分析报告》"
+PRD_QUALITY_REPORT_TITLE = "《医疗数据质量评估报告》"
+PRD_SHUYUAN_METERING_TITLE = "《数元计量与计价说明》"
+PRD_ALLOCATION_CONFIRMATION_TITLE = "《收益分配计算确认书》"
+PRD_COMPLIANCE_AUDIT_TITLE = "《数据合规流通审计摘要》"
+
+PRD_REPORT_TITLE_BY_ARTIFACT = {
+    "demo_summary_report.md": PRD_SIMULATION_REPORT_TITLE,
+    "quality_assessment_report.md": PRD_QUALITY_REPORT_TITLE,
+    "shuyuan_metering_statement.md": PRD_SHUYUAN_METERING_TITLE,
+    "allocation_confirmation_statement.md": PRD_ALLOCATION_CONFIRMATION_TITLE,
+    "compliance_audit_summary.md": PRD_COMPLIANCE_AUDIT_TITLE,
+}
+
+QUALITY_REPORT_REQUIRED_FIELDS = (
+    ("assessment_object", "评估对象"),
+    ("assessment_purpose", "评估目的"),
+    ("assessment_method", "评估方法"),
+    ("assessment_scope", "评估范围"),
+    ("indicator_method", "评估指标及计算方法"),
+    ("implementation_process", "评估实施过程"),
+    ("assessment_result", "评估结果"),
+    ("quality_issue_analysis", "质量问题分析"),
+    ("application_scenario", "应用场景"),
+    ("report_user", "报告使用人"),
+)
+
+REQUIRED_AUDIT_EVENT_TYPES = frozenset(
+    {
+        "data_upload",
+        "mapping_modification",
+        "rule_configuration",
+        "calculation_run",
+        "report_export",
+    }
+)
+
+AUDIT_EVENT_STATUSES = frozenset(
+    {"completed", "not_executed_in_demo", "not_applicable", "failed"}
 )
 
 
@@ -80,25 +123,72 @@ class ReportAssumption:
 @dataclass(frozen=True, slots=True)
 class AuditLogEntry:
     event_type: str
-    artifact_name: str
-    path: str
     run_id: str
-    message: str
+    sequence: int
+    actor_type: str
+    object_type: str
+    description: str
+    status: str = "completed"
+    object_id: str = ""
+    object_label: str = ""
+    assumptions: tuple[str, ...] | list[str] = field(default_factory=tuple)
+    notes: str = ""
+    artifact_name: str = ""
+    path: str = ""
+    message: str = ""
 
     def __post_init__(self) -> None:
+        event_type = _require_text(self.event_type, "event_type")
+        if event_type not in REQUIRED_AUDIT_EVENT_TYPES:
+            allowed = ", ".join(sorted(REQUIRED_AUDIT_EVENT_TYPES))
+            raise ValueError(f"event_type must be one of: {allowed}.")
         object.__setattr__(
             self,
             "event_type",
-            _require_text(self.event_type, "event_type"),
+            event_type,
+        )
+        object.__setattr__(self, "run_id", _require_text(self.run_id, "run_id"))
+        if not isinstance(self.sequence, int) or self.sequence <= 0:
+            raise ValueError("sequence must be a positive integer.")
+        status = _require_text(self.status, "status")
+        if status not in AUDIT_EVENT_STATUSES:
+            allowed = ", ".join(sorted(AUDIT_EVENT_STATUSES))
+            raise ValueError(f"status must be one of: {allowed}.")
+        object.__setattr__(self, "status", status)
+        object.__setattr__(
+            self,
+            "actor_type",
+            _require_text(self.actor_type, "actor_type"),
         )
         object.__setattr__(
             self,
-            "artifact_name",
-            _require_text(self.artifact_name, "artifact_name"),
+            "object_type",
+            _require_text(self.object_type, "object_type"),
         )
-        object.__setattr__(self, "path", _require_text(self.path, "path"))
-        object.__setattr__(self, "run_id", _require_text(self.run_id, "run_id"))
-        object.__setattr__(self, "message", _require_text(self.message, "message"))
+        object.__setattr__(
+            self,
+            "description",
+            _require_text(self.description, "description"),
+        )
+        if self.object_id:
+            object.__setattr__(self, "object_id", self.object_id.strip())
+        if self.object_label:
+            object.__setattr__(self, "object_label", self.object_label.strip())
+        if not self.object_id and not self.object_label:
+            raise ValueError("object_id or object_label is required.")
+        object.__setattr__(
+            self,
+            "assumptions",
+            tuple(_require_text(assumption, "assumption") for assumption in self.assumptions),
+        )
+        if self.notes:
+            object.__setattr__(self, "notes", self.notes.strip())
+        if self.artifact_name:
+            object.__setattr__(self, "artifact_name", self.artifact_name.strip())
+        if self.path:
+            object.__setattr__(self, "path", self.path.strip())
+        if self.message:
+            object.__setattr__(self, "message", self.message.strip())
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +217,7 @@ class ShuyuanReportingBundle:
     shuyuan_measurement_results: tuple[object, ...] = ()
     allocation_simulation_result: object | None = None
     selected_scheme_id: str = ""
+    quality_report_fields: Mapping[str, str] = field(default_factory=dict)
     assumptions: tuple[ReportAssumption, ...] | list[ReportAssumption] = field(
         default_factory=tuple
     )
@@ -139,6 +230,11 @@ class ShuyuanReportingBundle:
         )
         if self.selected_scheme_id:
             object.__setattr__(self, "selected_scheme_id", self.selected_scheme_id.strip())
+        object.__setattr__(
+            self,
+            "quality_report_fields",
+            _normalize_text_mapping(self.quality_report_fields),
+        )
         object.__setattr__(self, "assumptions", tuple(self.assumptions))
         if self.allocation_result is None:
             raise ValueError("allocation_result is required.")
@@ -159,6 +255,16 @@ def _require_source_type(source_type: str) -> str:
         allowed = ", ".join(sorted(REPORT_SOURCE_TYPES))
         raise ValueError(f"source_type must be one of: {allowed}.")
     return cleaned
+
+
+def _normalize_text_mapping(mapping: Mapping[str, str]) -> dict[str, str]:
+    return {
+        _require_text(str(key), "quality_report_field_key"): _require_text(
+            value,
+            "quality_report_field_value",
+        )
+        for key, value in dict(mapping).items()
+    }
 
 
 def _content_type_for_name(name: str) -> str:

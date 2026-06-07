@@ -10,7 +10,7 @@ if __package__ == "src.reporting":
 else:
     from allocation.allocation_result import AllocationResult
 
-from .schemas import AllocationArtifactPaths
+from .schemas import AllocationArtifactPaths, PRD_SIMULATION_REPORT_TITLE
 
 
 ARTIFACT_SCHEMA_VERSION = "1.0"
@@ -75,7 +75,7 @@ def build_source_level_rows(
 def render_demo_summary_report(
     allocation_result: AllocationResult,
     *,
-    title: str = "Medical Data Value Allocation Summary",
+    title: str = PRD_SIMULATION_REPORT_TITLE,
 ) -> str:
     _require_text(title, "title")
     metrics = build_metrics(allocation_result)

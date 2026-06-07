@@ -3,9 +3,11 @@
 Reporting is the MVP-facing artifact contract for demos and local output review.
 It consumes supplied public result objects and writes deterministic local files.
 
-Current reporting is partial relative to the authoritative PRD. It must not be
-used to claim full PRD report alignment until the C3e reporting phase verifies
-the formal report names, required fields, and audit events.
+C3e aligns the local reporting artifacts with the authoritative PRD report
+names, required quality-report fields, contribution source typing, contract
+constraint disclosure, quality-factor assumption disclosure, and full-process
+audit event schema. Reporting remains a local MVP artifact writer, not a legal
+certification system or production compliance platform.
 
 ## Public Inputs
 
@@ -21,6 +23,7 @@ The Shuyuan MVP artifact writer consumes a `ShuyuanReportingBundle` containing:
 - public quality assessment result object, when available
 - public Shuyuan measurement result objects, when available
 - public allocation simulation result object, when available
+- optional quality-report field values supplied as explicit reporting input
 - explicit `ReportAssumption` entries
 
 Reporting does not run allocation, quality scoring, or Shuyuan metering. It only
@@ -65,32 +68,76 @@ All artifacts are written only under the caller-provided output directory.
 
 Required PRD report/output names:
 
-- 《医疗数据价值与收益分配模拟分析报告》
-- 《医疗数据质量评估报告》
-- 《数元计量与计价说明》
-- 《收益分配计算确认书》
-- 《数据合规流通审计摘要》
+- `demo_summary_report.md`: 《医疗数据价值与收益分配模拟分析报告》
+- `quality_assessment_report.md`: 《医疗数据质量评估报告》
+- `shuyuan_metering_statement.md`: 《数元计量与计价说明》
+- `allocation_confirmation_statement.md`: 《收益分配计算确认书》
+- `compliance_audit_summary.md`: 《数据合规流通审计摘要》
 
 Required quality report fields:
 
-- 评估对象
-- 评估目的
-- 评估方法
-- 评估范围
-- 评估指标及计算方法
-- 评估实施过程
-- 评估结果
-- 质量问题分析
-- 应用场景
-- 报告使用人
+- `assessment_object` / 评估对象
+- `assessment_purpose` / 评估目的
+- `assessment_method` / 评估方法
+- `assessment_scope` / 评估范围
+- `indicator_method` / 评估指标及计算方法
+- `implementation_process` / 评估实施过程
+- `assessment_result` / 评估结果
+- `quality_issue_analysis` / 质量问题分析
+- `application_scenario` / 应用场景
+- `report_user` / 报告使用人
+
+If a required field is not supplied by the reporting caller, the report writes a
+`not_provided_in_demo` value instead of fabricating a real assessment fact.
+
+The quality report surfaces the seven primary quality dimensions and all
+secondary indicators supplied by the public `QualityAssessmentResult`. It also
+states the `[0, 100]` score bounds, the supplied quality adjustment factor, and
+the weighted-aggregation basis. If the 60-70 score band produces factor `0.9`,
+the report and `assumptions.json` must include:
+
+```text
+implementation_assumption_pending_product_approval
+```
+
+This is an MVP implementation assumption pending product approval, not a PRD
+fact.
+
+## Contribution Source and Contract Constraint Disclosure
+
+Reporting surfaces C3c contribution source types:
+
+- `measured_data`
+- `expert_estimate`
+- `contract_agreement`
+
+Source type is provenance only. Reporting does not use source type as a hidden
+scoring multiplier.
+
+Reporting also surfaces public allocation-simulation constraint results when
+they are supplied:
+
+- fixed service fee recipient, amount, and reason;
+- participant floor and cap diagnostics;
+- manual adjustment magnitude, reason, and approver;
+- invalid or not-applicable constraint diagnostics.
+
+If no contract constraints are present, the allocation confirmation statement
+states that no contract constraints were configured.
 
 Required full-process audit log event types:
 
-- data upload
-- mapping modification
-- rule configuration
-- calculation run
-- report export
+- `data_upload`
+- `mapping_modification`
+- `rule_configuration`
+- `calculation_run`
+- `report_export`
+
+The local MVP reporting writer emits `calculation_run` and `report_export`
+events for report generation. It can represent `data_upload`,
+`mapping_modification`, and `rule_configuration`; when those actions did not
+occur in the local MVP, they are recorded as `not_executed_in_demo` rather than
+as false real-world events.
 
 ## Boundaries
 

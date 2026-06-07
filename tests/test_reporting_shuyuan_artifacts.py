@@ -20,10 +20,13 @@ from allocation import (
     AllocationResult,
     AllocationSchemeResult,
     AllocationSimulationResult,
+    ContributionSourceType,
     ParticipantAllocationResult,
     ParticipantSchemeAllocation,
+    ServiceFeeAllocation,
 )
 from quality_assessment import (
+    QUALITY_FACTOR_60_70_ASSUMPTION,
     PRIMARY_DIMENSIONS,
     SECONDARY_INDICATORS_BY_DIMENSION,
     QualityAssessmentResult,
@@ -31,6 +34,12 @@ from quality_assessment import (
     QualityMetricScore,
 )
 from reporting import (
+    PRD_ALLOCATION_CONFIRMATION_TITLE,
+    PRD_COMPLIANCE_AUDIT_TITLE,
+    PRD_QUALITY_REPORT_TITLE,
+    PRD_SHUYUAN_METERING_TITLE,
+    QUALITY_REPORT_REQUIRED_FIELDS,
+    REQUIRED_AUDIT_EVENT_TYPES,
     ReportAssumption,
     ReportingRunInput,
     ShuyuanReportingBundle,
@@ -54,31 +63,43 @@ REQUIRED_ARTIFACTS = {
 }
 
 
-def quality_result() -> QualityAssessmentResult:
+def quality_result(
+    *,
+    total_score: Decimal = Decimal("65"),
+    quality_factor: Decimal = Decimal("0.9"),
+    assumptions: tuple[str, ...] = (
+        "quality result supplied by Phase 3 public contract",
+        QUALITY_FACTOR_60_70_ASSUMPTION,
+    ),
+) -> QualityAssessmentResult:
     dimension_scores: dict[str, QualityDimensionScore] = {}
     for index, dimension_name in enumerate(PRIMARY_DIMENSIONS):
-        indicator_name = SECONDARY_INDICATORS_BY_DIMENSION[dimension_name][0]
-        metric = QualityMetricScore(
-            dimension_name=dimension_name,
-            indicator_name=indicator_name,
-            score=Decimal("80") + Decimal(index),
-            weight=Decimal("1"),
-            source_type="demo_fixture",
-            evidence="simulated fixture",
+        indicators = SECONDARY_INDICATORS_BY_DIMENSION[dimension_name]
+        metric_weight = Decimal("1") / Decimal(len(indicators))
+        metric_scores = tuple(
+            QualityMetricScore(
+                dimension_name=dimension_name,
+                indicator_name=indicator_name,
+                score=total_score + Decimal(index) / Decimal("100"),
+                weight=metric_weight,
+                source_type="demo_fixture",
+                evidence="simulated fixture",
+            )
+            for indicator_name in indicators
         )
         dimension_scores[dimension_name] = QualityDimensionScore(
             dimension_name=dimension_name,
-            score=metric.score,
+            score=total_score + Decimal(index) / Decimal("100"),
             weight=Decimal("0.1"),
-            metric_scores=(metric,),
+            metric_scores=metric_scores,
         )
     return QualityAssessmentResult(
-        total_quality_score=Decimal("86.5"),
+        total_quality_score=total_score,
         dimension_scores=dimension_scores,
-        quality_adjustment_factor=Decimal("1.0"),
+        quality_adjustment_factor=quality_factor,
         adjustment_policy_code="quality_score_threshold_v1",
         adjustment_source_type="demo_fixture",
-        assumptions=("quality result supplied by Phase 3 public contract",),
+        assumptions=assumptions,
     )
 
 
@@ -144,6 +165,19 @@ def simulation_result() -> AllocationSimulationResult:
                         raw_contribution=Decimal("12"),
                         normalized_share=Decimal("0.75"),
                         allocated_amount=Decimal("90"),
+                        contribution_source_type=(
+                            ContributionSourceType.MEASURED_DATA.value
+                        ),
+                        contribution_source_label="measured source-side Shuyuan result",
+                        source_assumption=(
+                            "source type is provenance only and does not alter allocation"
+                        ),
+                        diagnostics={
+                            "manual_adjustment_delta": Decimal("5"),
+                            "manual_adjustment_reason": "committee-reviewed calibration",
+                            "manual_adjustment_approver": "demo allocation committee",
+                            "floor_minimum": Decimal("80"),
+                        },
                     ),
                     ParticipantSchemeAllocation(
                         participant_id="source-beta",
@@ -151,10 +185,30 @@ def simulation_result() -> AllocationSimulationResult:
                         raw_contribution=Decimal("4"),
                         normalized_share=Decimal("0.25"),
                         allocated_amount=Decimal("30"),
+                        contribution_source_type=(
+                            ContributionSourceType.CONTRACT_AGREEMENT.value
+                        ),
+                        contribution_source_label="contract-agreed contribution proxy",
+                        source_assumption=(
+                            "source type is provenance only and does not alter allocation"
+                        ),
+                        diagnostics={
+                            "manual_adjustment_delta": Decimal("-5"),
+                            "manual_adjustment_reason": "committee-reviewed calibration",
+                            "manual_adjustment_approver": "demo allocation committee",
+                            "cap_maximum": Decimal("35"),
+                        },
                     ),
                 ),
                 total_allocated=Decimal("120"),
                 assumptions=("uses supplied public contribution values",),
+                service_fee_allocations=(
+                    ServiceFeeAllocation(
+                        recipient_id="service-provider",
+                        amount=Decimal("12"),
+                        reason="fixed service fee for governance support",
+                    ),
+                ),
             ),
             AllocationSchemeResult(
                 scheme_id="shapley",
@@ -165,6 +219,18 @@ def simulation_result() -> AllocationSimulationResult:
                 total_allocated=Decimal("0"),
                 assumptions=("requires marginal contribution inputs",),
                 not_applicable_reason="field-level marginal contribution inputs are required",
+            ),
+            AllocationSchemeResult(
+                scheme_id="invalid-floor",
+                scheme_name="Invalid floor diagnostic",
+                allocator_type="contract_ratio",
+                status=STATUS_NOT_APPLICABLE,
+                allocations=(),
+                total_allocated=Decimal("0"),
+                assumptions=("contract constraints are supplied as public diagnostics",),
+                not_applicable_reason=(
+                    "invalid_configuration: floor total exceeds participant pool"
+                ),
             ),
         ),
         assumptions=("simulation result supplied by Phase 4 public contract",),
@@ -184,6 +250,18 @@ def reporting_bundle() -> ShuyuanReportingBundle:
         shuyuan_measurement_results=(measurement_result(),),
         allocation_simulation_result=simulation_result(),
         selected_scheme_id="weighted",
+        quality_report_fields={
+            "assessment_object": "simulated oncology field bundle",
+            "assessment_purpose": "demo quality factor disclosure",
+            "assessment_method": "weighted seven-dimension assessment",
+            "assessment_scope": "simulated field-level public quality result",
+            "indicator_method": "seven primary dimensions and seventeen indicators",
+            "implementation_process": "local MVP report generation from public result",
+            "assessment_result": "quality score supplied by public result object",
+            "quality_issue_analysis": "demo issues are illustrative only",
+            "application_scenario": "general_clinical",
+            "report_user": "business review user",
+        },
         assumptions=(
             ReportAssumption(
                 category="scope",
@@ -216,11 +294,35 @@ def test_quality_assessment_report_discloses_dimensions_score_factor_and_demo_st
         encoding="utf-8"
     )
 
+    for field_key, label in QUALITY_REPORT_REQUIRED_FIELDS:
+        assert field_key in report
+        assert label in report
     for dimension_name in PRIMARY_DIMENSIONS:
         assert dimension_name in report
-    assert "Total quality score: 86.5" in report
-    assert "Quality adjustment factor: 1.0" in report
+    for indicator_names in SECONDARY_INDICATORS_BY_DIMENSION.values():
+        for indicator_name in indicator_names:
+            assert indicator_name in report
+    assert "Total quality score: 65" in report
+    assert "Quality adjustment factor: 0.9" in report
+    assert QUALITY_FACTOR_60_70_ASSUMPTION in report
     assert "Simulated demo data only; no real patient data." in report
+
+
+def test_prd_chinese_report_titles_are_present(tmp_path: Path) -> None:
+    manifest = write_shuyuan_reporting_artifacts(reporting_bundle(), tmp_path)
+
+    assert PRD_QUALITY_REPORT_TITLE in manifest.artifact_paths[
+        "quality_assessment_report.md"
+    ].read_text(encoding="utf-8")
+    assert PRD_SHUYUAN_METERING_TITLE in manifest.artifact_paths[
+        "shuyuan_metering_statement.md"
+    ].read_text(encoding="utf-8")
+    assert PRD_ALLOCATION_CONFIRMATION_TITLE in manifest.artifact_paths[
+        "allocation_confirmation_statement.md"
+    ].read_text(encoding="utf-8")
+    assert PRD_COMPLIANCE_AUDIT_TITLE in manifest.artifact_paths[
+        "compliance_audit_summary.md"
+    ].read_text(encoding="utf-8")
 
 
 def test_shuyuan_metering_statement_uses_supplied_result_fields_and_assumptions(
@@ -250,21 +352,28 @@ def test_allocation_simulation_comparison_contains_public_scheme_results(
     ) as csv_file:
         rows = tuple(csv.DictReader(csv_file))
 
-    assert rows[0] == {
-        "scheme_id": "weighted",
-        "scheme_name": "Weighted contribution",
-        "allocator_type": "weighted_contribution",
-        "status": "applicable",
-        "participant_source": "source-alpha",
-        "allocated_amount": "90",
-        "normalized_share": "0.75",
-        "not_applicable_reason": "",
-    }
-    assert rows[-1]["scheme_id"] == "shapley"
-    assert rows[-1]["status"] == "not_applicable"
-    assert rows[-1]["not_applicable_reason"] == (
+    assert rows[0]["scheme_id"] == "weighted"
+    assert rows[0]["participant_source"] == "source-alpha"
+    assert rows[0]["allocated_amount"] == "90"
+    assert rows[0]["normalized_share"] == "0.75"
+    assert rows[0]["contribution_source_type"] == "measured_data"
+    assert rows[0]["source_assumption"] == (
+        "source type is provenance only and does not alter allocation"
+    )
+    assert rows[0]["service_fee_recipient"] == "service-provider"
+    assert rows[0]["service_fee_amount"] == "12"
+    assert rows[0]["manual_adjustment_reason"] == "committee-reviewed calibration"
+    assert rows[0]["manual_adjustment_approver"] == "demo allocation committee"
+    assert rows[0]["floor_amount"] == "80"
+    assert rows[1]["contribution_source_type"] == "contract_agreement"
+    assert rows[1]["cap_amount"] == "35"
+    shapley_row = next(row for row in rows if row["scheme_id"] == "shapley")
+    assert shapley_row["status"] == "not_applicable"
+    assert shapley_row["not_applicable_reason"] == (
         "field-level marginal contribution inputs are required"
     )
+    invalid_row = next(row for row in rows if row["scheme_id"] == "invalid-floor")
+    assert "invalid_configuration" in invalid_row["constraint_diagnostics"]
 
 
 def test_allocation_confirmation_statement_summarizes_selected_scheme_only(
@@ -278,6 +387,13 @@ def test_allocation_confirmation_statement_summarizes_selected_scheme_only(
 
     assert "Selected scheme: weighted" in statement
     assert "Total allocated: 120" in statement
+    assert "service-provider" in statement
+    assert "fixed service fee for governance support" in statement
+    assert "committee-reviewed calibration" in statement
+    assert "demo allocation committee" in statement
+    assert "floor_minimum: 80" in statement
+    assert "cap_maximum: 35" in statement
+    assert "invalid_configuration: floor total exceeds participant pool" in statement
     assert "This statement summarizes supplied allocation results" in statement
     assert "recomput" not in statement.lower()
 
@@ -291,6 +407,9 @@ def test_compliance_summary_is_not_legal_certification(tmp_path: Path) -> None:
 
     assert "not a legal certification" in summary
     assert "Simulated demo data only; no real patient data." in summary
+    assert "legal approval" not in summary
+    assert "regulatory approval" not in summary
+    assert "final compliance determination" not in summary
 
 
 def test_assumptions_json_and_audit_log_are_explicit_and_deterministic(
@@ -319,14 +438,32 @@ def test_assumptions_json_and_audit_log_are_explicit_and_deterministic(
         item["text"] == "All inputs are simulated public result objects."
         for item in assumptions["assumptions"]
     )
+    assert any(
+        item["text"] == QUALITY_FACTOR_60_70_ASSUMPTION
+        for item in assumptions["assumptions"]
+    )
+    assert assumptions["quality_factor_assumptions"] == [
+        QUALITY_FACTOR_60_70_ASSUMPTION
+    ]
 
     audit_lines = second_manifest.artifact_paths["audit_log.jsonl"].read_text(
         encoding="utf-8"
     ).splitlines()
-    assert len(audit_lines) == len(REQUIRED_ARTIFACTS)
-    assert {json.loads(line)["event_type"] for line in audit_lines} == {
-        "artifact_written"
-    }
+    audit_entries = tuple(json.loads(line) for line in audit_lines)
+    assert {entry["event_type"] for entry in audit_entries} == REQUIRED_AUDIT_EVENT_TYPES
+    for entry in audit_entries:
+        assert entry["sequence"] > 0
+        assert entry["actor_type"]
+        assert entry["object_type"]
+        assert entry["description"]
+        assert entry["status"] in {"completed", "not_executed_in_demo"}
+    assert any(entry["event_type"] == "report_export" for entry in audit_entries)
+    assert any(entry["event_type"] == "calculation_run" for entry in audit_entries)
+    assert any(
+        entry["event_type"] == "data_upload"
+        and entry["status"] == "not_executed_in_demo"
+        for entry in audit_entries
+    )
 
 
 def test_reporting_source_uses_public_results_without_allocator_or_formula_calls() -> None:
