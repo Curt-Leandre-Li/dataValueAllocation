@@ -8,6 +8,9 @@ This document is partial relative to the authoritative PRD. The current stable
 that PRD-complete allocation simulation and final formal allocation are done.
 The pipeline's default Shapley-style backend path is retained only as
 legacy/prepared-utility compatibility.
+Canonical PRD-facing callers must use the named
+`AllocationPipeline.for_prd_simulation(...)` factory or the allocation
+simulation layer.
 
 ## Current Execution Path
 
@@ -54,10 +57,19 @@ generation internals.
 - `sample_count`
 - `feature_count`
 - `model_utility_score`
+- `contribution_source_type`
+- `contribution_source_label`
+- `source_assumption`
 - `metadata`
 
 `ContributionInputBatch` groups these inputs with `total_amount`, metadata, and
 contract-backed constraints.
+
+Valid `contribution_source_type` values are `measured_data`,
+`expert_estimate`, and `contract_agreement`. The source type is provenance for
+assumptions and audit. It is not a multiplier and must not alter contribution
+scores or allocation amounts. The backward-compatible default is
+`expert_estimate`; PRD-facing preparation paths should set it explicitly.
 
 Metadata is resolver context, not a scoring input. `AllocationPipeline` strips
 batch and participant metadata before utility-function building and allocation
@@ -136,24 +148,47 @@ Contract-ratio allocation is a separate simulation scheme. Final formal
 allocation may include negotiation results, authorization scope, fixed service
 fees, floors, caps, and manual calibration.
 
+### Contract Constraints
+
+The allocation simulation layer now supports explicit contract constraints:
+
+- fixed service fees with recipient, amount, and reason;
+- participant floors with minimum amount and reason;
+- participant caps with maximum amount and reason;
+- manual calibration with participant, amount delta, reason, and approver.
+
+Fixed service fees are deducted before participant distribution and recorded as
+separate service-fee allocation rows. Participant allocations plus service-fee
+rows conserve the total pool for applicable schemes.
+
+Floor/cap constraints are applied after the base scheme allocation. The
+implementation redistributes the remaining participant pool where possible. If
+the configuration cannot conserve the pool or would produce negative
+allocations, the scheme returns `not_applicable` with an
+`invalid_configuration` reason.
+
+Manual calibration requires a reason and approver and records the adjustment
+magnitude. Manual deltas must sum to zero across participants unless a future
+phase adds an explicit funding source/sink. Invalid manual calibration returns
+`not_applicable` with an `invalid_manual_adjustment` reason.
+
+These constraints support simulation and negotiation; they are not a final
+signed contract confirmation by themselves.
+
 If `AllocationPipeline` is used for PRD-facing Shapley semantics, callers must
-set `prd_shapley_semantics=True` and provide
+construct it through `AllocationPipeline.for_prd_simulation(...)` and provide
 `ContributionInputBatch.constraints["shapley_input_source"] =
 "field_level_model_contribution_estimate"`. Without that explicit source, the
 pipeline returns input-insufficient / `not_applicable` diagnostics and no
 participant allocation rows. Generic participant-level `model_utility_score`
 alone is not enough to fabricate PRD-facing Shapley.
 
+Legacy prepared-utility behavior is compatibility-only and should be requested
+with `AllocationPipeline.for_legacy_prepared_utility(...)` in tests or old
+callers that intentionally preserve the previous prepared-utility semantics.
+
 Metadata remains trace context only and must never become a hidden scoring
 channel.
-
-Current PRD contract gaps:
-
-- fixed service fees are missing or partial;
-- floors are missing or partial;
-- caps are missing or partial;
-- manual calibration reason, adjustment magnitude, and approver are missing or
-  partial.
 
 ## Artifact Contract
 
