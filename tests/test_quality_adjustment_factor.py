@@ -13,7 +13,10 @@ SRC_DIR = ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from quality_assessment import QualityAdjustmentPolicy
+from quality_assessment import (
+    QUALITY_FACTOR_60_70_ASSUMPTION,
+    QualityAdjustmentPolicy,
+)
 
 
 @pytest.mark.parametrize(
@@ -40,6 +43,34 @@ def test_quality_factor_threshold_boundaries(
     assert recommendation.factor == expected_factor
     assert recommendation.policy_code == "quality_score_threshold_v1"
     assert recommendation.source_type == "rule_check"
+
+
+def test_quality_factor_prd_examples() -> None:
+    policy = QualityAdjustmentPolicy()
+
+    assert policy.factor_for_score(Decimal("90"), source_type="rule_check").factor == (
+        Decimal("1.1")
+    )
+    assert policy.factor_for_score(Decimal("70"), source_type="rule_check").factor == (
+        Decimal("1.0")
+    )
+    assert policy.factor_for_score(Decimal("59.99"), source_type="rule_check").factor == (
+        Decimal("0.8")
+    )
+
+
+def test_quality_factor_60_70_assumption_is_visible() -> None:
+    recommendation = QualityAdjustmentPolicy().factor_for_score(
+        Decimal("69.99"),
+        source_type="rule_check",
+    )
+
+    assert recommendation.factor == Decimal("0.9")
+    assert QUALITY_FACTOR_60_70_ASSUMPTION in recommendation.assumptions
+    assert any(
+        "pending product approval" in assumption
+        for assumption in recommendation.assumptions
+    )
 
 
 def test_quality_factor_score_must_be_in_range() -> None:

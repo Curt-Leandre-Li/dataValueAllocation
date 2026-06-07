@@ -15,6 +15,7 @@ if str(SRC_DIR) not in sys.path:
 
 from quality_assessment import (
     PRIMARY_DIMENSIONS,
+    QUALITY_FACTOR_60_70_ASSUMPTION,
     SECONDARY_INDICATORS_BY_DIMENSION,
     QualityAssessmentInput,
     QualityMetricScore,
@@ -148,6 +149,17 @@ def test_valid_two_level_weighted_score_calculation() -> None:
     assert result.total_quality_score == Decimal("74.40")
     assert result.quality_adjustment_factor == Decimal("1.0")
     assert result.adjustment_policy_code == "quality_score_threshold_v1"
+
+
+def test_quality_assessment_result_exposes_60_70_factor_assumption() -> None:
+    result = assess_quality(assessment_input(scores=metric_scores(Decimal("65"))))
+
+    assert result.total_quality_score == Decimal("65.00")
+    assert result.quality_adjustment_factor == Decimal("0.9")
+    assert QUALITY_FACTOR_60_70_ASSUMPTION in result.assumptions
+    assert any(
+        "pending product approval" in assumption for assumption in result.assumptions
+    )
 
 
 def test_secondary_weight_sum_must_equal_one_for_each_dimension() -> None:

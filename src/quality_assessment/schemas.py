@@ -50,6 +50,13 @@ QUALITY_SCORE_SOURCE_TYPES = frozenset(
 )
 
 QUALITY_FACTOR_POLICY_CODE = "quality_score_threshold_v1"
+QUALITY_FACTOR_60_70_ASSUMPTION = (
+    "implementation_assumption_pending_product_approval"
+)
+QUALITY_FACTOR_60_70_ASSUMPTION_TEXT = (
+    "60 <= total_quality_score < 70 -> 0.9 is an implementation assumption "
+    "pending product approval; the PRD examples do not explicitly define this band."
+)
 
 
 def require_text(value: str, field_name: str) -> str:
@@ -88,6 +95,14 @@ def normalize_assumptions(assumptions: tuple[str, ...] | list[str]) -> tuple[str
     if not normalized:
         raise ValueError("assumptions must include at least one explicit item.")
     return normalized
+
+
+def normalize_optional_assumptions(
+    assumptions: tuple[str, ...] | list[str],
+) -> tuple[str, ...]:
+    if isinstance(assumptions, str) or not isinstance(assumptions, (tuple, list)):
+        raise ValueError("assumptions must be a tuple or list of text items.")
+    return tuple(require_text(assumption, "assumption") for assumption in assumptions)
 
 
 def reject_compliance_multiplier(policy_code: str) -> None:
@@ -200,6 +215,7 @@ class QualityAdjustmentRecommendation:
     factor: Decimal
     policy_code: str
     source_type: str
+    assumptions: tuple[str, ...] | list[str] = ()
 
     def __post_init__(self) -> None:
         total_quality_score = to_decimal(
@@ -220,6 +236,11 @@ class QualityAdjustmentRecommendation:
         object.__setattr__(self, "factor", factor)
         object.__setattr__(self, "policy_code", policy_code)
         object.__setattr__(self, "source_type", require_source_type(self.source_type))
+        object.__setattr__(
+            self,
+            "assumptions",
+            normalize_optional_assumptions(self.assumptions),
+        )
 
 
 @dataclass(frozen=True, slots=True)

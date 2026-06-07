@@ -67,10 +67,21 @@ total_quality_score >= 60 -> 0.9
 total_quality_score < 60  -> 0.8
 ```
 
-The 60 <= score < 70 -> 0.9 band is an implementation assumption pending
-product approval. It must not be presented as a PRD fact unless product
-explicitly approves it. The PRD examples state `>=90 -> 1.1`, `>=70 -> 1.0`,
-and `<60 -> 0.8`.
+The PRD examples state `>=90 -> 1.1`, `>=70 -> 1.0`, and `<60 -> 0.8`.
+The 60 <= score < 70 -> 0.9 band is not explicitly defined in the PRD. It is
+kept in this MVP as an implementation assumption pending product approval.
+
+The assumption is exposed with the public assumption code:
+
+```text
+implementation_assumption_pending_product_approval
+```
+
+`QualityAdjustmentPolicy.factor_for_score(...)` includes this assumption in
+the returned `QualityAdjustmentRecommendation.assumptions` for scores in
+`[60, 70)`. `assess_quality(...)` carries the same assumption into
+`QualityAssessmentResult.assumptions`. This must remain visible in later audit
+and report outputs until product approves or replaces the band.
 
 Allowed score source types are:
 

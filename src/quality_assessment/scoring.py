@@ -6,6 +6,8 @@ from typing import Iterable
 
 from .schemas import (
     PRIMARY_DIMENSIONS,
+    QUALITY_FACTOR_60_70_ASSUMPTION,
+    QUALITY_FACTOR_60_70_ASSUMPTION_TEXT,
     QUALITY_FACTOR_POLICY_CODE,
     SECONDARY_INDICATORS_BY_DIMENSION,
     QualityAdjustmentRecommendation,
@@ -47,18 +49,26 @@ class QualityAdjustmentPolicy:
 
         if score >= Decimal("90"):
             factor = Decimal("1.1")
+            assumptions: tuple[str, ...] = ()
         elif score >= Decimal("70"):
             factor = Decimal("1.0")
+            assumptions = ()
         elif score >= Decimal("60"):
             factor = Decimal("0.9")
+            assumptions = (
+                QUALITY_FACTOR_60_70_ASSUMPTION,
+                QUALITY_FACTOR_60_70_ASSUMPTION_TEXT,
+            )
         else:
             factor = Decimal("0.8")
+            assumptions = ()
 
         return QualityAdjustmentRecommendation(
             total_quality_score=score,
             factor=factor,
             policy_code=self.policy_code,
             source_type=require_source_type(source_type),
+            assumptions=assumptions,
         )
 
 
@@ -104,7 +114,7 @@ def assess_quality(
         quality_adjustment_factor=recommendation.factor,
         adjustment_policy_code=recommendation.policy_code,
         adjustment_source_type=recommendation.source_type,
-        assumptions=assessment_input.assumptions,
+        assumptions=assessment_input.assumptions + recommendation.assumptions,
     )
 
 
