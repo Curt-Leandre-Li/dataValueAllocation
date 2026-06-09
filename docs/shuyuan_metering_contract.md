@@ -37,6 +37,9 @@ Canonical functions:
 - `aggregate_measurement_results()`
 - `measurement_results_to_contribution_input_batch()`
 
+Legacy compatibility helpers from earlier DAUS exploration may remain importable
+temporarily, but the canonical DAUS package is `src/daus/`.
+
 `ShuyuanMeasurementResult` exposes the measured cost plus audit fields:
 assumptions, base mapping rationale/configurer/evidence level, scenario source
 type, quality factor source type, and quality policy code.
@@ -44,7 +47,7 @@ type, quality factor source type, and quality policy code.
 ## Validation Rules
 
 - `base_shuyuan` must be non-negative.
-- `scenario_coefficient` must be positive.
+- `scenario_coefficient` must be within `[0.1, 1.9]`.
 - `quality_adjustment_factor` must be positive.
 - `total_quality_score`, when supplied, must be within `[0, 100]`.
 - Standard field code must match the base mapping and scenario coefficient.
@@ -66,16 +69,36 @@ The explicit allocation contribution value is the summed
 that is the existing stable allocation input field. Metadata remains trace
 context only and must not be used as a hidden scoring channel.
 
+## DAUS Boundary
+
+Canonical DAUS now lives in `src/daus/`, not inside Shuyuan metering. The file
+`src/shuyuan_metering/daus.py` is legacy compatibility only and must not receive
+new DAUS logic. Shuyuan metering owns field-level Shuyuan measurement and
+participant aggregation. DAUS owns participant contribution-utility scoring,
+adjusted Shuyuan, DAUS score, contribution share, source type, confidence,
+assumptions, and audit records.
+
+DAUS may consume public Shuyuan measurement or aggregation outputs. Shuyuan
+metering must not recompute DAUS. The legacy compatibility file may import
+`src/daus/` only to translate old objects and delegate to canonical functions.
+Allocation consumes prepared DAUS or other public contribution scores through
+`ParticipantContributionInput`.
+
+Shapley/marginal contribution calculation belongs in DAUS when field/model
+contribution evidence exists. Allocation still applies simulation schemes,
+contract constraints, role-pool ratios, manual confirmation boundaries, and
+audit disclosure.
+
 Allocation algorithms, reporting computation, demo UI behavior, persistence,
-external integrations, MAR logic, and production pricing remain outside this
-contract.
+external integrations, MAR logic, and production pricing remain outside the
+Shuyuan metering contract.
 
-## Legacy Status
+## Legacy Helper Status
 
-`src/token_weighting/` remains a deprecated compatibility shim that delegates to
-`src/shuyuan_metering/`. The old Phase 1b
+The former compatibility package has been removed. `src/shuyuan_metering/` is
+the only metering package. The old Phase 1b
 `clinical_value_weight * model_contribution_weight * scarcity_weight` behavior is
-kept only behind deprecated compatibility helpers. It is not the canonical MVP
+kept only behind deprecated Shuyuan-named helpers. It is not the canonical MVP
 metering formula.
 
 Full seven-dimension quality assessment is Phase 3. Phase 2 only accepts an

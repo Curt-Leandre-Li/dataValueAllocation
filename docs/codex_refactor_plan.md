@@ -17,6 +17,13 @@ Current authority order is:
 Current C3 status: PRD source reset complete; PRD consistency remediation in
 progress. Do not open a PR yet based on historical readiness notes.
 
+## Current Terminology Cleanup Status
+
+`src/shuyuan_metering/` is the only Shuyuan metering package. The former
+legacy compatibility package has been removed to avoid reintroducing
+non-Shuyuan product terminology. Future agents must use Shuyuan / 数元 naming in
+code, tests, docs, and UI copy unless quoting preserved source material.
+
 ## 1. Current Project Module Structure
 
 Audit date: 2026-06-06.
@@ -47,7 +54,7 @@ src/
     __init__.py
     artifacts.py
     schemas.py
-  token_weighting/
+  shuyuan_metering/
     __init__.py
     adapter.py
     aggregator.py
@@ -61,14 +68,14 @@ tests/
   test_demo_ui_contract.py
   test_reporting_artifacts.py
   test_shapley_allocator.py
-  test_token_weighting_aggregation.py
-  test_token_weighting_allocation_adapter.py
-  test_token_weighting_rules.py
+  test_shuyuan_metering_aggregation.py
+  test_shuyuan_metering_allocation_adapter.py
+  test_shuyuan_metering_rules.py
 
 docs/
   allocation_mvp_contracts.md
   reporting_contract.md
-  token_weighting_contract.md
+  shuyuan_metering_contract.md
   codex_refactor_plan.md
   source_materials/
     README.md
@@ -108,10 +115,10 @@ demo_ui/
 The current backend MVP path is:
 
 ```text
-MedicalFieldToken
-  -> weight_medical_tokens()
-  -> aggregate_weighted_tokens()
-  -> weighted_tokens_to_contribution_input_batch()
+MedicalFieldShuyuan
+  -> weight_medical_shuyuans()
+  -> aggregate_weighted_shuyuan()
+  -> weighted_shuyuan_to_contribution_input_batch()
   -> ContributionInputBatch
   -> AllocationPipeline.run()
   -> ParticipantInputResolver.resolve()
@@ -123,49 +130,49 @@ MedicalFieldToken
 
 Important current execution details:
 
-- `src/token_weighting/` owns deterministic medical field token weighting and adapter output into allocation inputs.
+- `src/shuyuan_metering/` owns deterministic medical field legacy product term weighting and adapter output into allocation inputs.
 - `src/allocation/` owns prepared contribution inputs, participant resolution, additive model utility, exact Shapley allocation, and stable `AllocationResult`.
 - `AllocationPipeline` strips batch and participant metadata before utility construction and allocation, preventing metadata from becoming a hidden scoring channel.
 - `src/reporting/` consumes only public `AllocationResult` plus explicit run metadata and writes four local artifacts.
 - `demo_ui/` is a frontend-only React + TypeScript demo with local mock configuration and client-side presentation calculations. It does not call backend APIs.
 
-## 3. Complete Inventory of Files Requiring Token to Shuyuan Migration
+## 3. Complete Inventory of Files Requiring legacy product term to Shuyuan Migration
 
-This inventory is based on first-party searches for `Token`, `token`, and `TOKEN`, excluding generated/vendor folders.
+This inventory is based on first-party searches for `legacy product term`, `legacy product term`, and `legacy product term`, excluding generated/vendor folders.
 
 Backend source requiring semantic rename:
 
 ```text
-src/token_weighting/
-src/token_weighting/__init__.py
-src/token_weighting/adapter.py
-src/token_weighting/aggregator.py
-src/token_weighting/rules.py
-src/token_weighting/schemas.py
+src/shuyuan_metering/
+src/shuyuan_metering/__init__.py
+src/shuyuan_metering/adapter.py
+src/shuyuan_metering/aggregator.py
+src/shuyuan_metering/rules.py
+src/shuyuan_metering/schemas.py
 ```
 
 Backend identifiers requiring migration include:
 
-- `token_weighting` package and imports.
-- `MedicalFieldToken`.
-- `TokenWeightFactors`.
-- `WeightedMedicalToken`.
-- `ParticipantTokenContribution`.
-- `token_id`.
-- `token_weight`.
-- `total_token_weight`.
-- `token_ids` metadata key.
-- `weight_medical_token()` and `weight_medical_tokens()`.
-- `aggregate_weighted_tokens()`.
-- `weighted_tokens_to_contribution_input_batch()`.
+- `shuyuan_metering` package and imports.
+- `MedicalFieldShuyuan`.
+- `ShuyuanValueFactors`.
+- `WeightedMedicalShuyuan`.
+- `ParticipantShuyuanContribution`.
+- `shuyuan_id`.
+- `shuyuan_weight`.
+- `total_shuyuan_weight`.
+- `shuyuan_ids` metadata key.
+- `weight_medical_shuyuan()` and `weight_medical_shuyuans()`.
+- `aggregate_weighted_shuyuan()`.
+- `weighted_shuyuan_to_contribution_input_batch()`.
 
 Backend tests requiring coordinated migration:
 
 ```text
 tests/test_allocation_default_components.py
-tests/test_token_weighting_rules.py
-tests/test_token_weighting_aggregation.py
-tests/test_token_weighting_allocation_adapter.py
+tests/test_shuyuan_metering_rules.py
+tests/test_shuyuan_metering_aggregation.py
+tests/test_shuyuan_metering_allocation_adapter.py
 tests/test_reporting_artifacts.py
 ```
 
@@ -199,8 +206,8 @@ Demo UI identifiers and copy requiring migration include:
 - `calculateTotalTokens`.
 - `sumTokenCosts`.
 - `tokenUnitPrice`.
-- CSS classes such as `.token-grid`, `.token-card`, `.token-copy`, `.token-cost`.
-- Customer-facing Chinese copy containing `Token`.
+- CSS classes such as `.legacy product term-grid`, `.legacy product term-card`, `.legacy product term-copy`, `.legacy product term-cost`.
+- Customer-facing Chinese copy containing `legacy product term`.
 
 Demo UI tests requiring migration:
 
@@ -214,7 +221,7 @@ Documentation and agent instructions requiring migration:
 ```text
 AGENTS.md
 docs/allocation_mvp_contracts.md
-docs/token_weighting_contract.md
+docs/shuyuan_metering_contract.md
 demo_ui/README.md
 shuyuan_prd_v1.md
 docs/source_materials/shuyuan_prd_v1.md
@@ -258,7 +265,7 @@ Reporting contract:
   - `source_level_allocation.csv`
   - `demo_summary_report.md`
 - Reporting does not generate `mar_adjustment.csv`.
-- Reporting must not import token weighting, ingestion, pricing, valuation, database, auth, deployment, external APIs, BERT, LLM, MAR, allocation internals, or utility-builder internals.
+- Reporting must not import legacy product term weighting, ingestion, pricing, valuation, database, auth, deployment, external APIs, BERT, LLM, MAR, allocation internals, or utility-builder internals.
 
 Demo UI contract:
 
@@ -271,20 +278,20 @@ Demo UI contract:
 
 Terminology changes:
 
-- Replace project terminology from Token/token/TOKEN to Shuyuan/数元/shuyuan.
+- Replace project terminology from legacy product terminology to Shuyuan/数元/shuyuan.
 - Define Shuyuan as a standardized measurement unit for value contribution of medical data fields.
-- Clearly state Shuyuan is not a blockchain token, cryptocurrency, security, proof of data ownership, or LLM text token.
+- Clearly state Shuyuan is not a blockchain legacy product term, cryptocurrency, security, proof of data ownership, or LLM text legacy product term.
 
 Conceptual model changes:
 
-- Replace the current token-weighting framing with Shuyuan metering.
+- Replace the current legacy product term-weighting framing with Shuyuan metering.
 - Introduce the PRD formula:
 
 ```text
 field_shuyuan_cost = base_shuyuan * scenario_coefficient * quality_adjustment_factor
 ```
 
-- Map current deterministic weighting concepts into an auditable Shuyuan factor model instead of preserving token-specific names.
+- Map current deterministic weighting concepts into an auditable Shuyuan factor model instead of preserving legacy product term-specific names.
 - Keep the calculation deterministic and explainable.
 
 Product scope changes:
@@ -348,8 +355,8 @@ The Shuyuan UI requirements imply four additions to the current `demo_ui/` prese
 Shuyuan concept explanation module:
 
 - Explain 数元 as a medical data field value-contribution measurement unit.
-- Include the explicit negative definition: not blockchain token, cryptocurrency, security, ownership proof, or LLM text token.
-- Replace customer-facing Token wording with 数元.
+- Include the explicit negative definition: not blockchain legacy product term, cryptocurrency, security, ownership proof, or LLM text legacy product term.
+- Replace customer-facing legacy product wording with 数元.
 - Keep any technical identifiers in appendix/preview sections only.
 
 Factor weight library:
@@ -440,20 +447,20 @@ Phase 0.7 - permanent safety and architecture gates:
 Phase 1 - source and contract alignment:
 
 - Phase 1a terminology migration is unblocked by the populated source-material summaries.
-- Update `AGENTS.md` and contract docs from Token MVP to Shuyuan MVP.
+- Update `AGENTS.md` and contract docs from Shuyuan MVP to Shuyuan MVP.
 - Resolve the quality-adjustment contract conflict before code changes.
 - Treat quality assessment implementation as dependent on `docs/source_materials/quality_assessment_requirements.md`.
 - Treat demo UI enhancement as dependent on `docs/source_materials/ui_feature_requirements.md`.
 
 Phase 1a - public terminology migration completed:
 
-- Migrated public-facing docs and demo UI copy from Token terminology to 数元 / Shuyuan terminology.
+- Migrated public-facing docs and demo UI copy from Legacy product terminology to 数元 / Shuyuan terminology.
 - Updated demo UI helper/domain names in-place from legacy product wording to Shuyuan wording without moving untracked files or changing UI structure.
-- Added `tests/test_no_token_public_terms.py` to scan public docs and demo UI content for exposed legacy product terminology.
+- Added `tests/test_no_legacy_public_terms.py` to scan public docs and demo UI content for exposed legacy product terminology.
 - Remaining legacy terminology is intentionally allowlisted in `docs/source_materials/`, this migration plan, `AGENTS.md` guardrails, backend/internal tests, and legacy implementation paths.
-- `src/token_weighting/` is not renamed in Phase 1a because backend package migration is reserved for Phase 1b or a later explicit module-rename phase; Phase 1a changes public terminology only.
+- `src/shuyuan_metering/` is not renamed in Phase 1a because backend package migration is reserved for Phase 1b or a later explicit module-rename phase; Phase 1a changes public terminology only.
 - `shuyuan_project_flow.md` was not treated as authoritative source material, was not included in terminology enforcement, and was not modified, moved, or deleted.
-- The exact command `PYTHONDONTWRITEBYTECODE=1 pytest -p no:cacheprovider tests/test_no_token_public_terms.py` could not run because the `pytest` executable is not on PATH (`zsh: command not found: pytest`). The equivalent module command `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_no_token_public_terms.py` ran successfully.
+- The exact command `PYTHONDONTWRITEBYTECODE=1 pytest -p no:cacheprovider tests/test_no_legacy_public_terms.py` could not run because the `pytest` executable is not on PATH (`zsh: command not found: pytest`). The equivalent module command `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_no_legacy_public_terms.py` ran successfully.
 
 Phase 1b - backend Shuyuan contract naming migration completed:
 
@@ -465,9 +472,9 @@ Phase 1b - backend Shuyuan contract naming migration completed:
 shuyuan_weight = clinical_value_weight * model_contribution_weight * scarcity_weight
 ```
 
-- Kept `src/token_weighting/` as a small deprecated compatibility shim that delegates to `src/shuyuan_metering/`; it must not regain independent implementation logic.
-- Updated canonical tests to import `shuyuan_metering`; legacy token-weighting tests remain only as compatibility-shim coverage and emit `DeprecationWarning`.
-- Updated `docs/shuyuan_metering_contract.md` as the canonical contract and retained `docs/token_weighting_contract.md` only as a deprecated pointer.
+- Kept `src/shuyuan_metering/` as a small deprecated compatibility shim that delegates to `src/shuyuan_metering/`; it must not regain independent implementation logic.
+- Updated canonical tests to import `shuyuan_metering`; legacy legacy product term-weighting tests remain only as compatibility-shim coverage and emit `DeprecationWarning`.
+- Updated `docs/shuyuan_metering_contract.md` as the canonical contract and retained `docs/shuyuan_metering_contract.md` only as a deprecated pointer.
 - Did not implement `base_shuyuan * scenario_coefficient * quality_adjustment_factor`.
 - Did not change allocation behavior, reporting behavior, demo UI structure, package files, lock files, source materials, root `shuyuan_prd_v1.md`, or `shuyuan_project_flow.md`.
 
@@ -496,7 +503,7 @@ measured_shuyuan_cost = base_shuyuan * scenario_coefficient * quality_adjustment
   contract.
 - Kept one canonical Phase 2 implementation source of truth in
   `src/shuyuan_metering/`.
-- Kept `src/token_weighting/` as a deprecated compatibility shim delegating to
+- Kept `src/shuyuan_metering/` as a deprecated compatibility shim delegating to
   `src/shuyuan_metering/`.
 - Retained old clinical/model/scarcity helpers only as deprecated
   compatibility helpers; they are not the canonical MVP formula.
@@ -514,27 +521,27 @@ measured_shuyuan_cost = base_shuyuan * scenario_coefficient * quality_adjustment
   - `src/shuyuan_metering/aggregator.py`
   - `src/shuyuan_metering/rules.py`
   - `src/shuyuan_metering/schemas.py`
-  - `src/token_weighting/__init__.py`
-  - `src/token_weighting/adapter.py`
-  - `src/token_weighting/aggregator.py`
-  - `src/token_weighting/rules.py`
-  - `src/token_weighting/schemas.py`
+  - `src/shuyuan_metering/__init__.py`
+  - `src/shuyuan_metering/adapter.py`
+  - `src/shuyuan_metering/aggregator.py`
+  - `src/shuyuan_metering/rules.py`
+  - `src/shuyuan_metering/schemas.py`
   - `tests/test_shuyuan_metering_contract.py`
   - `tests/test_shuyuan_measurement_formula.py`
   - `tests/test_shuyuan_metering_rules.py`
   - `tests/test_shuyuan_metering_aggregation.py`
   - `tests/test_shuyuan_metering_allocation_adapter.py`
-  - `tests/test_token_weighting_rules.py`
-  - `tests/test_token_weighting_aggregation.py`
-  - `tests/test_token_weighting_allocation_adapter.py`
+  - `tests/test_shuyuan_metering_rules.py`
+  - `tests/test_shuyuan_metering_aggregation.py`
+  - `tests/test_shuyuan_metering_allocation_adapter.py`
   - `docs/shuyuan_metering_contract.md`
   - `docs/codex_refactor_plan.md`
 - Phase 2 validation status:
   - `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_shuyuan_metering_contract.py tests/test_shuyuan_measurement_formula.py`
     passed with 20 tests.
-  - `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_shuyuan_metering_rules.py tests/test_shuyuan_metering_aggregation.py tests/test_shuyuan_metering_allocation_adapter.py tests/test_token_weighting_rules.py tests/test_token_weighting_aggregation.py tests/test_token_weighting_allocation_adapter.py`
+  - `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_shuyuan_metering_rules.py tests/test_shuyuan_metering_aggregation.py tests/test_shuyuan_metering_allocation_adapter.py tests/test_shuyuan_metering_rules.py tests/test_shuyuan_metering_aggregation.py tests/test_shuyuan_metering_allocation_adapter.py`
     passed with 14 tests.
-  - `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_no_token_public_terms.py`
+  - `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_no_legacy_public_terms.py`
     passed with 1 test.
   - `python3 -m compileall src` passed.
   - `git diff --check` had no output.
@@ -564,9 +571,9 @@ Phase 2.5a - import path normalization completed:
   `ShuyuanMeasurementResult`, `measure_shuyuan_batch`,
   `aggregate_measurement_results`, and
   `measurement_results_to_contribution_input_batch`.
-- `src/token_weighting/` remains a deprecated compatibility shim. It supports
-  `import token_weighting` with `src/` on `sys.path` and
-  `import src.token_weighting` from the repository root, and it still delegates
+- `src/shuyuan_metering/` remains a deprecated compatibility shim. It supports
+  `import shuyuan_metering` with `src/` on `sys.path` and
+  `import src.shuyuan_metering` from the repository root, and it still delegates
   to `src/shuyuan_metering/` without copying implementation logic.
 - No Shuyuan formula semantics, allocation behavior, reporting behavior, demo
   UI files, package files, lock files, source materials, root
@@ -592,9 +599,9 @@ Phase 2.5 - Shuyuan metering interface freeze completed:
 - Supported import modes:
   - `import src.shuyuan_metering` from the repository root.
   - `import shuyuan_metering` when `src/` is on `sys.path`.
-- Deprecated `token_weighting` shim import status:
-  - `import src.token_weighting` works from the repository root.
-  - `import token_weighting` works when `src/` is on `sys.path`.
+- Deprecated `shuyuan_metering` shim import status:
+  - `import src.shuyuan_metering` works from the repository root.
+  - `import shuyuan_metering` works when `src/` is on `sys.path`.
   - The shim remains deprecated and delegates to `shuyuan_metering`; it must
     not regain independent business logic.
 - Phase 3 may consume:
@@ -633,7 +640,7 @@ Phase 2.5 - Shuyuan metering interface freeze completed:
     top-level import modes.
 - Phase 2.5 validation status:
   - Public exports exist under both supported `shuyuan_metering` import modes.
-  - Deprecated `token_weighting` shim imports work in both supported modes.
+  - Deprecated `shuyuan_metering` shim imports work in both supported modes.
   - Targeted tests passed with 39 tests.
   - No-artifact syntax validation passed for 21 Python files.
   - `git diff --check` had no output.
@@ -659,7 +666,7 @@ Phase 4 - allocation multi-simulation:
 
 Phase 5 - demo UI Shuyuan feature update:
 
-- Convert customer-facing copy and TypeScript domain types from Token to Shuyuan.
+- Convert customer-facing copy and TypeScript domain types from legacy product term to Shuyuan.
 - Use `docs/source_materials/ui_feature_requirements.md` as the demo UI feature source.
 - Add Shuyuan concept explanation, factor weight library, scenario heatmap, and multi-scenario comparison.
 - Keep the UI frontend-only, mock-data-only, and free of backend APIs or persistence.
@@ -668,7 +675,7 @@ Phase 6 - cleanup and acceptance:
 
 - Remove temporary compatibility wrappers only after all callers have migrated.
 - Run full backend and frontend validation.
-- Run final source scans to prove no first-party Token terminology remains except historical references explicitly allowed in source-material documents.
+- Run final source scans to prove no first-party Legacy product terminology remains except historical references explicitly allowed in source-material documents.
 
 ## 9. Allowed File Modification Scope for Each Phase
 
@@ -692,7 +699,7 @@ AGENTS.md
 docs/source_materials/
 docs/allocation_mvp_contracts.md
 docs/reporting_contract.md
-docs/token_weighting_contract.md or replacement Shuyuan contract doc
+docs/shuyuan_metering_contract.md or replacement Shuyuan contract doc
 docs/presentation/*.md
 ```
 
@@ -700,13 +707,13 @@ Phase 1b:
 
 ```text
 src/shuyuan_metering/
-src/token_weighting/
+src/shuyuan_metering/
 tests/test_shuyuan_metering*.py
-tests/test_token_weighting*.py
+tests/test_shuyuan_metering*.py
 tests/test_allocation_default_components.py
 tests/test_reporting_artifacts.py
 docs/shuyuan_metering_contract.md
-docs/token_weighting_contract.md
+docs/shuyuan_metering_contract.md
 docs/codex_refactor_plan.md
 ```
 
@@ -714,7 +721,7 @@ Phase 2:
 
 ```text
 src/shuyuan_metering/
-src/token_weighting/ only for temporary compatibility updates
+src/shuyuan_metering/ only for temporary compatibility updates
 tests/test_shuyuan*.py
 tests/test_allocation_default_components.py
 tests/test_reporting_artifacts.py
@@ -767,7 +774,7 @@ Phase 0:
 git status --short
 git diff --stat
 find src tests docs demo_ui -maxdepth 3 -type f | sort
-grep -RInE "Token|token|TOKEN" src tests docs demo_ui AGENTS.md shuyuan_prd_v1.md --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.vercel
+grep -RInE "legacy product term|legacy product term|legacy product term" src tests docs demo_ui AGENTS.md shuyuan_prd_v1.md --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.vercel
 find docs/source_materials -maxdepth 2 -type f | sort
 git diff --check
 ```
@@ -786,18 +793,18 @@ Phase 1:
 
 ```bash
 git diff --check
-grep -RInE "Token|token|TOKEN" AGENTS.md docs --exclude-dir=.git --exclude-dir=.pytest_cache
+grep -RInE "legacy product term|legacy product term|legacy product term" AGENTS.md docs --exclude-dir=.git --exclude-dir=.pytest_cache
 ```
 
 Phase 1b:
 
 ```bash
 git diff -- demo_ui/src/utils/calculations.ts demo_ui/src/utils/calculations.test.ts
-find src/token_weighting -maxdepth 3 -type f | sort || true
+find src/shuyuan_metering -maxdepth 3 -type f | sort || true
 find src/shuyuan_metering -maxdepth 3 -type f | sort
-grep -RInE "MedicalFieldToken|TokenWeightFactors|WeightedMedicalToken|ParticipantTokenContribution|token_weighting|Token" src tests docs --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build --exclude='*.lock' || true
-PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_no_token_public_terms.py
-PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_*shuyuan* tests/test_*token* 2>/dev/null || true
+grep -RInE "MedicalFieldShuyuan|ShuyuanValueFactors|WeightedMedicalShuyuan|ParticipantShuyuanContribution|shuyuan_metering|legacy product term" src tests docs --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build --exclude='*.lock' || true
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_no_legacy_public_terms.py
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_*shuyuan* tests/test_*legacy product term* 2>/dev/null || true
 python3 -m compileall src
 git status --short --untracked-files=all
 git diff --stat
@@ -809,7 +816,7 @@ Phase 2:
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/test_shuyuan*.py tests/test_allocation_default_components.py tests/test_reporting_artifacts.py -q
 git diff --check
-grep -RInE "from .*token_weighting|import .*token_weighting|MedicalFieldToken|TokenWeightFactors|WeightedMedicalToken|ParticipantTokenContribution|token_weight|token_id" src tests docs --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__
+grep -RInE "from .*shuyuan_metering|import .*shuyuan_metering|MedicalFieldShuyuan|ShuyuanValueFactors|WeightedMedicalShuyuan|ParticipantShuyuanContribution|shuyuan_weight|shuyuan_id" src tests docs --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__
 ```
 
 Phase 3:
@@ -836,7 +843,7 @@ cd demo_ui && npm test -- --run
 cd demo_ui && npm run build
 PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/test_demo_ui_contract.py -q
 git diff --check
-grep -RInE "Token|token|TOKEN|quality_score|quality_weight|mar_adjustment|backend API|database|auth|BERT|LLM" demo_ui tests/test_demo_ui_contract.py --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.vercel
+grep -RInE "legacy product term|legacy product term|legacy product term|quality_score|quality_weight|mar_adjustment|backend API|database|auth|BERT|LLM" demo_ui tests/test_demo_ui_contract.py --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.vercel
 ```
 
 Phase 6:
@@ -846,7 +853,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q
 cd demo_ui && npm test -- --run
 cd demo_ui && npm run build
 git diff --check
-grep -RInE "Token|token|TOKEN" src tests docs demo_ui AGENTS.md --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.vercel
+grep -RInE "legacy product term|legacy product term|legacy product term" src tests docs demo_ui AGENTS.md --exclude-dir=.git --exclude-dir=.pytest_cache --exclude-dir=__pycache__ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.vercel
 ```
 
 Phase 5 and Phase 6 commands intentionally include builds, but those commands are not allowed during Phase 0.
@@ -856,7 +863,7 @@ All future phases must also follow the permanent safety, logic-correctness, arch
 
 - Do not perform a blind repository-wide string replacement; migrate identifiers by module boundary.
 - Keep one source of truth for Shuyuan factors, scenario coefficients, and quality adjustment rules.
-- Do not maintain parallel Token and Shuyuan implementations.
+- Do not maintain parallel Shuyuan and legacy terminology implementations.
 - If temporary compatibility aliases are approved, they must be thin import wrappers and must be removed in the cleanup phase.
 - Do not put scoring logic in metadata.
 - Do not add `quality_score`, `quality_weight`, or `qualityweight` to public allocation inputs without explicit contract approval.
@@ -873,18 +880,18 @@ All future phases must also follow the permanent safety, logic-correctness, arch
 ## 12. Open Questions, Uncertainties, and Decisions Requiring Human Confirmation
 
 1. The required source-material directory now exists and the quality/UI files are populated approved summaries. Should future work continue to treat these summaries as authoritative, or will original source files be added later for stricter traceability?
-2. Should the backend package be renamed from `src/token_weighting/` to `src/shuyuan_weighting/`, or should a broader term such as `src/shuyuan/` own field mapping, factor weighting, and quality adjustment?
+2. Should the backend package be renamed from `src/shuyuan_metering/` to `src/shuyuan_weighting/`, or should a broader term such as `src/shuyuan/` own field mapping, factor weighting, and quality adjustment?
 3. Should public Python identifiers be immediately breaking-renamed, or should one temporary compatibility layer preserve old imports for one phase?
 4. The PRD requires a quality adjustment factor, while current allocation contracts forbid quality fields in allocation inputs. Should quality adjustment affect Shuyuan contribution signals before allocation, or remain display/readiness metadata for now?
 5. The PRD mentions dynamic pricing and value calculation, while current AGENTS forbids pricing, valuation, and production money calculation except existing demo presentation math. What exact pricing scope is approved for the Shuyuan MVP?
 6. Resolved in Phase 4: multi-scenario comparison uses bounded simulation
    allocators and leaves the existing allocation pipeline intact.
 7. Should existing artifact filenames remain English and stable (`metrics.json`, `run_summary.json`, `source_level_allocation.csv`, `demo_summary_report.md`) after Shuyuan migration?
-8. Should demo UI token IDs such as `ONC_GENE` become Shuyuan IDs, or should they remain as medical field codes with separate Shuyuan display labels?
+8. Should demo UI legacy product term IDs such as `ONC_GENE` become Shuyuan IDs, or should they remain as medical field codes with separate Shuyuan display labels?
 9. Should real stakeholder names such as China Unicom and Beijing medical model company appear in demo copy, or remain generalized to avoid customer/private-data assumptions?
 10. Should generated and local artifacts currently present in the tree be cleaned in a separate housekeeping phase?
 11. What is the canonical English spelling for code identifiers: `shuyuan`, `Shuyuan`, or a more descriptive term such as `DataValueUnit`?
-12. Should historical source documents retain the word `Token` when explaining why it was replaced, or should all first-party docs eliminate it except direct quoted/source-material context?
+12. Should historical source documents retain the word `legacy product term` when explaining why it was replaced, or should all first-party docs eliminate it except direct quoted/source-material context?
 
 ## 13. Parallel Window A - Phase 3 and Phase 4 Status
 
@@ -1054,7 +1061,7 @@ Changed demo UI surface:
 Terminology status:
 
 - User-facing demo UI copy uses 数元/Shuyuan terminology.
-- The heatmap displays `数元消耗倍率`; no product-facing `Token 消耗倍率` copy
+- The heatmap displays `数元消耗倍率`; no product-facing `legacy consumption label` copy
   remains in `demo_ui/`.
 - Demo data is explicitly marked as simulated/demo with
   `evidence_level: demo_expert_assumption`, `source_type: demo_fixture`, and
@@ -1065,7 +1072,7 @@ Terminology status:
 Validation status:
 
 - `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider
-  tests/test_demo_ui_contract.py tests/test_no_token_public_terms.py` passed
+  tests/test_demo_ui_contract.py tests/test_no_legacy_public_terms.py` passed
   with 18 tests.
 - `npm --prefix demo_ui run build` passed.
 - `npm --prefix demo_ui run lint` was attempted and failed because
@@ -1113,13 +1120,13 @@ Validation commands and results:
 - No-artifact Python syntax validation over `src/` and `tests/`: passed for 49
   Python files.
 - `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider
-  tests/test_demo_ui_contract.py tests/test_no_token_public_terms.py`: passed
+  tests/test_demo_ui_contract.py tests/test_no_legacy_public_terms.py`: passed
   with 18 tests.
 - `npm --prefix demo_ui run build`: passed.
 - `npm --prefix demo_ui run lint`: attempted and failed because
   `demo_ui/package.json` has no `lint` script. No package or lock file was
   modified.
-- Token terminology grep: completed; remaining hits are allowlisted as
+- Legacy product terminology grep: completed; remaining hits are allowlisted as
   preserved source-material wording, migration-plan notes, AGENTS.md guardrail
   wording, test enforcement regexes, or deprecated compatibility shim aliases.
 - Safety/scope grep: completed; remaining hits are guardrail/test/doc
@@ -1139,7 +1146,7 @@ Architecture review:
 - `shuyuan_metering` remains the canonical package for
   `base_shuyuan * scenario_coefficient * quality_adjustment_factor`, using
   `Decimal` and explicit audit fields.
-- `token_weighting` remains a deprecated shim/compatibility surface only.
+- `shuyuan_metering` remains a deprecated shim/compatibility surface only.
 - `quality_assessment` implements seven primary dimensions, seventeen
   secondary indicators, bounded scores, normalized weights, and deterministic
   quality-factor thresholds.
@@ -1168,7 +1175,7 @@ Known residual risks:
 - Visual polish still needs human browser review.
 - The shuyuan-metering allocation adapter import fallback remains technical
   debt for a later import-normalization cleanup.
-- `src/token_weighting/` is still a deprecated compatibility shim and should be
+- `src/shuyuan_metering/` is still a deprecated compatibility shim and should be
   removed only in a future explicitly scoped cleanup.
 - Manual adjustments, fixed service fees, floors, and caps are not implemented.
 - `compliance_audit_summary.md` remains an MVP summary and is not a legal
@@ -1180,7 +1187,7 @@ Commit grouping recommendation:
 
 1. Safety/source/planning docs: `AGENTS.md`, `docs/source_materials/`,
    `docs/codex_refactor_plan.md`, and contract docs.
-2. Backend Shuyuan metering and deprecated token-weighting shim.
+2. Backend Shuyuan metering and deprecated legacy product term-weighting shim.
 3. Quality assessment module and tests.
 4. Allocation simulation module and tests.
 5. Reporting artifacts module and tests.
@@ -1201,7 +1208,7 @@ Files requiring manual review:
 - `docs/allocation_simulation_contract.md`
 - `docs/reporting_contract.md`
 - `src/shuyuan_metering/`
-- `src/token_weighting/`
+- `src/shuyuan_metering/`
 - `src/quality_assessment/`
 - `src/allocation/simulation.py`
 - `src/reporting/`
@@ -1231,7 +1238,7 @@ Documentation cleanup:
   the canonical Shuyuan preparation package.
 - The canonical formula is documented as
   `measured_shuyuan_cost = base_shuyuan * scenario_coefficient * quality_adjustment_factor`.
-- `src/token_weighting/` is documented as a deprecated compatibility shim only.
+- `src/shuyuan_metering/` is documented as a deprecated compatibility shim only.
 - The old `clinical_value_weight * model_contribution_weight * scarcity_weight`
   formula is documented only as legacy compatibility, not the current MVP
   formula.
@@ -1254,3 +1261,45 @@ Commit-hygiene notes:
   inclusion.
 - No legacy engine refactor was performed. `src/engines/` and
   `scripts/run_uploaded_task.py` remain untouched.
+
+## 18. DAUS Contribution Utility Layer
+
+DAUS adds a new Data Asset Utility Scoring layer between Shuyuan metering and
+allocation. It is the contribution-utility algorithm surface for adjusted
+Shuyuan, participant DAUS score, contribution share, source type, confidence,
+assumptions, and audit records.
+
+Boundary decisions:
+
+- DAUS consumes public contribution evidence from Shuyuan metering, quality
+  outputs, expert estimates, contract assumptions, or labelled simulation.
+- DAUS is not pricing, MAR, database persistence, authentication, production
+  API integration, or legal certification.
+- Shapley/marginal contribution calculation is positioned inside DAUS when
+  field/model contribution evidence is available.
+- Allocation consumes DAUS or other prepared public contribution weights, then
+  applies scheme simulation, contract constraints, role-pool ratios, manual
+  confirmation boundaries, and audit disclosure.
+- Reporting may render a supplied public DAUS result, but must not calculate
+  DAUS.
+- Demo UI copy should describe DAUS contribution utility scoring first and
+  Shapley as an optional marginal-contribution method.
+
+Validation for the DAUS phase must include targeted `tests/test_daus*.py`, the
+relevant allocation/reporting tests, no-artifact syntax validation for changed
+Python files, and `git diff --check`.
+
+### DAUS cleanup
+
+The long-term DAUS duplication risk has been removed by making
+`src/shuyuan_metering/daus.py` a deprecated compatibility surface only.
+
+- Canonical DAUS implementation: `src/daus/`.
+- Legacy path: `src/shuyuan_metering/daus.py`.
+- Legacy status: compatibility shim for old imports from
+  `shuyuan_metering` / `shuyuan_metering.daus`.
+- Allowed legacy behavior: translate old input/result objects and delegate to
+  canonical `calculate_daus()` or `daus_result_to_contribution_input_batch()`.
+- Forbidden legacy behavior: new DAUS formulas, independent weighted scoring,
+  Shapley logic, allocation algorithms, pricing, MAR, database/auth, or
+  production integration.

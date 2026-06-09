@@ -36,14 +36,18 @@ The current stable implementation includes:
 - `src/shuyuan_metering/`: canonical package for Shuyuan metering contracts,
   the PRD formula, participant-level aggregation, and adapter output into
   allocation inputs.
-- `src/token_weighting/`: deprecated legacy compatibility path only. It must
-  remain a small shim and must not regain independent business logic.
+- `src/daus/`: Data Asset Utility Scoring contracts and deterministic
+  contribution-utility scoring that turns public Shuyuan, quality, coverage,
+  scarcity, sample, and model/expert evidence into participant DAUS scores.
 - `src/allocation/`: prepared allocation contracts, participant resolution,
   model utility construction, conditional simulation, Shapley backend support,
   and allocation result contracts.
 - `src/quality_assessment/`: quality assessment contracts and scoring aligned
   with the quality source.
 - `src/reporting/`: local MVP-facing artifacts built from public result objects.
+- `src/demo_api/`: local-only demo API wrapper around existing allocation
+  simulation contracts for `demo_ui/`; it is not a production API or deployment
+  entrypoint.
 - `demo_ui/`: presentation-only local demo UI for stakeholder discussion.
 
 Stable path:
@@ -61,10 +65,11 @@ Stable packages:
 
 ```text
 src/shuyuan_metering/
+src/daus/
 src/allocation/
 src/quality_assessment/
-src/token_weighting/
 src/reporting/
+src/demo_api/
 ```
 
 Do not break the current allocation contract.
@@ -75,23 +80,24 @@ Allowed implementation areas:
 
 ```text
 src/shuyuan_metering/
+src/daus/
 src/allocation/
 src/quality_assessment/
-src/token_weighting/
 src/reporting/
 demo_ui/
 tests/test_allocation*.py
 tests/test_shapley_allocator.py
 tests/test_shuyuan*.py
+tests/test_daus*.py
 tests/test_quality_assessment*.py
-tests/test_token_weighting*.py
 tests/test_reporting*.py
+tests/test_demo_api*.py
 tests/test_demo_ui_contract.py
 docs/allocation*.md
 docs/presentation/*.md
 docs/shuyuan*.md
+docs/daus*.md
 docs/quality_assessment*.md
-docs/token_weighting*.md
 docs/reporting*.md
 ```
 
@@ -102,12 +108,14 @@ participant resolution from prepared contribution inputs
 additive model utility construction from model_utility_score
 exact Shapley allocation using the existing allocator backend
 canonical Shuyuan metering using base Shuyuan, scenario coefficient, and quality adjustment factor
+DAUS contribution-utility scoring from public contribution evidence
 medical field Shuyuan representation
 deterministic rule-based Shuyuan metering
 participant-level Shuyuan aggregation
 conversion into existing allocation contribution inputs
 quality assessment from the seven primary and seventeen secondary indicators
 local reporting artifacts from public AllocationResult outputs
+local standard-library demo API wrapping existing allocation simulation outputs
 presentation-only demo UI for stakeholder discussion
 tests and concise documentation
 
@@ -131,18 +139,20 @@ new allocation engines
 ingestion pipeline expansion
 accounting
 securitization
-crypto/token issuance
+crypto or digital-asset issuance
 unsupported legal certification
 
-Exception: `demo_ui/` may contain a React + TypeScript or static,
-presentation-only local demo UI. Production frontend code remains forbidden,
-including `frontend/`, `app/frontend/`, external API calls, backend upload
-parsing, database persistence, production pricing engines, valuation engines,
-MAR/compliance-cap logic, BERT, LLM, or ingestion expansion.
+Exception: `demo_ui/` may contain a React + TypeScript presentation-only local
+demo UI, and `src/demo_api/` may contain a standard-library local demo API that
+wraps existing allocation simulation outputs for that UI. Production frontend
+and production API code remain forbidden, including `frontend/`,
+`app/frontend/`, external API calls, backend upload parsing, database
+persistence, authentication, deployment, production pricing engines, valuation
+engines, MAR/compliance-cap logic, BERT, LLM, or ingestion expansion.
 
 PRD-required `计价说明` / value calculation support is not forbidden. It must be
 kept separate from a production pricing engine, accounting, securitization,
-crypto/token issuance, and unsupported legal certification.
+crypto or digital-asset issuance, and unsupported legal certification.
 
 ## Coding rules
 
@@ -160,8 +170,8 @@ Keep rule logic deterministic and explainable.
 Customer-facing demo UI copy must avoid developer-style identifiers,
 snake_case, underscore-heavy labels, and code-style typography except inside
 artifact previews or technical appendix sections.
-Token is not public core terminology except in explicit negative definitions
-or legacy/deprecated shim documentation.
+The product terminology is Shuyuan / 数元. Do not introduce legacy product
+terminology in code, docs, tests, or UI labels.
 
 ## Allocation module target
 
@@ -188,8 +198,12 @@ Required allocation behavior:
 - `ShapleyAllocator` implements the existing Shapley backend; it is not a new engine.
 - Metadata may be passed for traceability or resolver context, but it must not alter scoring.
 - Raw contribution totals less than or equal to zero must not fall back to hidden equal-split logic.
-- Per PRD, Shapley is a conditional allocation simulation algorithm, not an
-  unconditional final contract split.
+- Per PRD and DAUS design, Shapley/marginal contribution calculation belongs in
+  the DAUS contribution-utility layer when field/model contribution evidence is
+  present. Allocation consumes prepared public contribution weights and applies
+  simulation schemes, contract constraints, role-pool ratios, and manual
+  confirmation boundaries.
+- Shapley is not an unconditional final contract split.
 - Missing field-level model contribution estimate inputs must produce
   input-insufficient / `not_applicable` behavior.
 - Shapley must not fabricate results from generic participant-level utility
@@ -202,16 +216,6 @@ The canonical implementation package path is:
 ```text
 src/shuyuan_metering/
 ```
-
-The deprecated compatibility package path is:
-
-```text
-src/token_weighting/
-```
-
-`src/token_weighting/` must remain legacy/deprecated compatibility only. It must
-delegate to `src/shuyuan_metering/` and must not contain a second business
-implementation.
 
 Recommended canonical structure:
 
@@ -287,6 +291,40 @@ ContributionInputBatch
 
 It must not modify the allocation algorithm.
 
+## DAUS module target
+
+The canonical Data Asset Utility Scoring package path is:
+
+```text
+src/daus/
+```
+
+DAUS sits between Shuyuan metering and allocation:
+
+```text
+quality_assessment
+-> shuyuan_metering
+-> daus
+-> allocation
+-> reporting
+-> demo_ui
+```
+
+DAUS consumes public contribution evidence and produces participant utility
+scores, contribution shares, and audit records. It may use Shapley/marginal
+contribution logic only as a contribution-utility calculation when explicit
+field/model contribution evidence is available. Without that evidence, DAUS may
+use expert/rule/simulation inputs only when the result is clearly labelled as
+simulation or estimate.
+
+`src/shuyuan_metering/daus.py` is a deprecated compatibility surface only. It
+may translate old objects and delegate to `src/daus/`, but no new DAUS formula,
+scoring rule, Shapley behavior, or adapter logic should be added there.
+
+DAUS must not implement pricing, MAR, database persistence, authentication,
+production API integration, legal certification, or hidden metadata scoring.
+It must not present simulated contribution as measured contribution.
+
 Allocation contract constraints
 
 The public allocation input contract must not expose:
@@ -331,11 +369,12 @@ Reporting must not generate `mar_adjustment.csv`.
 ## Demo UI target
 
 The demo UI under `demo_ui/` is a presentation surface for non-technical
-business stakeholders. It may include temporary, client-side Shuyuan metering and
-revenue allocation calculations for demonstration only. It must not parse
-uploads, call external APIs, persist data, implement production pricing engines,
-valuation engines, MAR/compliance-cap logic, BERT, LLM, or production frontend
-behavior.
+business stakeholders. It may call only the local demo API under
+`src/demo_api/` for allocation simulation results. It may keep client-side
+helpers for request assembly and formatting, but must not duplicate backend
+business formulas as the core result source. It must not parse uploads, call
+external APIs, persist data, implement production pricing engines, valuation
+engines, MAR/compliance-cap logic, BERT, LLM, or production frontend behavior.
 
 The main customer-facing UI must use clear Chinese business wording rather than
 Python class names, module names, raw artifact keys, or underscore-heavy labels.
@@ -365,10 +404,11 @@ Preferred test files:
 tests/test_allocation_contracts.py
 tests/test_allocation_default_components.py
 tests/test_shapley_allocator.py
-tests/test_token_weighting_rules.py
-tests/test_token_weighting_aggregation.py
-tests/test_token_weighting_allocation_adapter.py
+tests/test_shuyuan_metering_rules.py
+tests/test_shuyuan_metering_aggregation.py
+tests/test_shuyuan_metering_allocation_adapter.py
 tests/test_reporting_artifacts.py
+tests/test_demo_api_allocation.py
 
 ## Documentation required
 
@@ -377,7 +417,6 @@ Keep concise markdown documentation for:
 ```text
 docs/allocation_mvp_contracts.md
 docs/shuyuan_metering_contract.md
-docs/token_weighting_contract.md
 docs/reporting_contract.md
 docs/presentation/*.md
 ```
@@ -523,7 +562,7 @@ Reporting invariants:
 
 Demo UI invariants:
 
-1. user-facing copy must use 数元/Shuyuan, not Token as product terminology.
+1. user-facing copy must use 数元/Shuyuan and avoid legacy product terminology.
 2. demo data must be marked simulated/demo.
 3. UI must not claim real patient or real hospital data.
 4. React components must not duplicate backend business formulas.
@@ -536,6 +575,7 @@ Agents must preserve this dependency direction:
 
 quality_assessment
 -> shuyuan_metering
+-> daus
 -> allocation
 -> reporting
 -> demo_ui
