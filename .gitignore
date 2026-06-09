@@ -5,3 +5,6 @@ demo_ui/node_modules/
 demo_ui/dist/
 demo_ui/.vercel/
 demo_ui/tsconfig.tsbuildinfo
+.playwright-cli/
+outputs/
+.DS_Store
