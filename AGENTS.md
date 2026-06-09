@@ -36,9 +36,10 @@ The current stable implementation includes:
 - `src/shuyuan_metering/`: canonical package for Shuyuan metering contracts,
   the PRD formula, participant-level aggregation, and adapter output into
   allocation inputs.
-- `src/daus/`: Data Asset Utility Scoring contracts and deterministic
-  contribution-utility scoring that turns public Shuyuan, quality, coverage,
-  scarcity, sample, and model/expert evidence into participant DAUS scores.
+- `src/daus/`: domain-neutral Data Asset Utility Scoring contracts and
+  deterministic contribution-utility scoring.
+- `src/daus_adapters/`: project adapters that map Shuyuan/project evidence into
+  DAUS Core inputs and map DAUS Core results into allocation-ready inputs.
 - `src/allocation/`: prepared allocation contracts, participant resolution,
   model utility construction, conditional simulation, Shapley backend support,
   and allocation result contracts.
@@ -66,6 +67,7 @@ Stable packages:
 ```text
 src/shuyuan_metering/
 src/daus/
+src/daus_adapters/
 src/allocation/
 src/quality_assessment/
 src/reporting/
@@ -81,6 +83,7 @@ Allowed implementation areas:
 ```text
 src/shuyuan_metering/
 src/daus/
+src/daus_adapters/
 src/allocation/
 src/quality_assessment/
 src/reporting/
@@ -108,7 +111,9 @@ participant resolution from prepared contribution inputs
 additive model utility construction from model_utility_score
 exact Shapley allocation using the existing allocator backend
 canonical Shuyuan metering using base Shuyuan, scenario coefficient, and quality adjustment factor
-DAUS contribution-utility scoring from public contribution evidence
+domain-neutral DAUS contribution-utility scoring from public contribution evidence
+project adapter mapping from Shuyuan/project evidence into DAUS Core
+project adapter mapping from DAUS Core results into allocation contribution inputs
 medical field Shuyuan representation
 deterministic rule-based Shuyuan metering
 participant-level Shuyuan aggregation
@@ -299,27 +304,44 @@ The canonical Data Asset Utility Scoring package path is:
 src/daus/
 ```
 
-DAUS sits between Shuyuan metering and allocation:
+DAUS is split into a domain-neutral Core and project adapters:
 
 ```text
-quality_assessment
--> shuyuan_metering
--> daus
--> allocation
--> reporting
--> demo_ui
+DAUS Core:
+Contribution Evidence
+-> Utility Calculation
+-> Optional Shapley Marginal Contribution
+-> Contribution Share
+-> Audit Record
+
+Project adapters:
+Shuyuan/project evidence -> DAUS Core
+DAUS Core -> allocation-ready project input
 ```
 
-DAUS consumes public contribution evidence and produces participant utility
+DAUS Core must not depend on `shuyuan_metering`, `allocation`, `reporting`,
+`demo_ui`, medical scenes, hospital participants, or other project semantics.
+It consumes public contribution evidence and produces participant utility
 scores, contribution shares, and audit records. It may use Shapley/marginal
 contribution logic only as a contribution-utility calculation when explicit
 field/model contribution evidence is available. Without that evidence, DAUS may
 use expert/rule/simulation inputs only when the result is clearly labelled as
 simulation or estimate.
 
+Project adapter code belongs under:
+
+```text
+src/daus_adapters/
+```
+
+Adapters may depend on project contracts such as Shuyuan metering and
+allocation inputs. DAUS Core must not import those project packages at import
+time.
+
 `src/shuyuan_metering/daus.py` is a deprecated compatibility surface only. It
-may translate old objects and delegate to `src/daus/`, but no new DAUS formula,
-scoring rule, Shapley behavior, or adapter logic should be added there.
+may translate old objects through `src/daus_adapters/` and delegate to
+`src/daus/`, but no new DAUS formula, scoring rule, Shapley behavior, or
+adapter logic should be added there.
 
 DAUS must not implement pricing, MAR, database persistence, authentication,
 production API integration, legal certification, or hidden metadata scoring.
