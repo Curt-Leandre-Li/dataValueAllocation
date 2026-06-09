@@ -14,13 +14,33 @@ function getSchemeDisplayTitle(scheme: DemoAllocationScheme) {
     return "合同约定比例方案";
   }
   if (scheme.schemeId === "shapley_simulation") {
-    return "Shapley 边际贡献方案";
+    return "DAUS 边际贡献评分方案";
   }
   return scheme.schemeName;
 }
 
 function getStatusDisplay(status: DemoAllocationScheme["status"]) {
   return status === "applicable" ? "可计算" : "输入不足 / 暂不计算";
+}
+
+function getNotApplicableReasonDisplay(scheme: DemoAllocationScheme) {
+  if (scheme.schemeId === "shapley_simulation") {
+    return "缺少字段级边际贡献输入";
+  }
+  return scheme.notApplicableReason || "当前输入不足";
+}
+
+function getAssumptionDisplay(scheme: DemoAllocationScheme) {
+  if (scheme.schemeId === "weighted_contribution") {
+    return ["使用后端返回的公开参与方贡献值。"];
+  }
+  if (scheme.schemeId === "contract_ratio") {
+    return ["使用本地演示场景中的显式合同约定比例。"];
+  }
+  if (scheme.schemeId === "shapley_simulation") {
+    return ["需要字段级边际贡献输入，当前不补造 DAUS Shapley 结果。"];
+  }
+  return scheme.assumptions;
 }
 
 export function SimulationComparison({ schemes }: SimulationComparisonProps) {
@@ -30,7 +50,7 @@ export function SimulationComparison({ schemes }: SimulationComparisonProps) {
         <p className="eyebrow">分配模拟</p>
         <h2 id="simulation-comparison-title">多方案收益分配对比</h2>
         <p>
-          对比贡献占比、合同约定和边际贡献测算三类思路。正式结果不足时，只说明原因，不补造分配结果。
+          对比 DAUS 贡献效用评分、合同约定和边际贡献测算三类思路。正式结果不足时，只说明原因，不补造分配结果。
         </p>
       </div>
       <div className="simulation-grid">
@@ -47,9 +67,9 @@ export function SimulationComparison({ schemes }: SimulationComparisonProps) {
             </div>
             {scheme.status === "not_applicable" ? (
               <div className="not-applicable">
-                <strong>当前正式分配结果暂不计算 Shapley。</strong>
-                <span>原因：缺少字段级边际贡献输入。</span>
-                <span>上方提供一组模拟样例，用于解释 Shapley 如何作为贡献测算基础。</span>
+                <strong>当前正式分配结果暂不计算 DAUS Shapley。</strong>
+                <span>原因：{getNotApplicableReasonDisplay(scheme)}。</span>
+                <span>上方提供一组模拟样例，用于解释 DAUS 如何把边际贡献转成贡献权重。</span>
                 <small>技术状态：not_applicable</small>
               </div>
             ) : (
@@ -61,12 +81,18 @@ export function SimulationComparison({ schemes }: SimulationComparisonProps) {
                 >
                   <div className="allocation-row allocation-header" role="row">
                     <span role="columnheader">来源方</span>
+                    <span role="columnheader">调整数元 / DAUS score</span>
                     <span role="columnheader">分配金额</span>
                     <span role="columnheader">贡献占比</span>
                   </div>
                   {scheme.allocations.map((allocation) => (
                     <div className="allocation-row" role="row" key={allocation.participantId}>
                       <span role="cell">{allocation.participantName}</span>
+                      <small role="cell">
+                        {allocation.dausScore === undefined
+                          ? "合同约定比例"
+                          : `${allocation.adjustedShuyuan?.toFixed(0)} / ${allocation.dausScore.toFixed(0)}`}
+                      </small>
                       <strong role="cell">{formatCurrency(allocation.allocatedAmount)}</strong>
                       <small role="cell">
                         {allocation.contributionValue
@@ -82,8 +108,8 @@ export function SimulationComparison({ schemes }: SimulationComparisonProps) {
                 </div>
               </>
             )}
-            <ul className="assumption-list" aria-label={`${scheme.schemeName} assumptions`}>
-              {scheme.assumptions.map((assumption) => (
+            <ul className="assumption-list" aria-label={`${getSchemeDisplayTitle(scheme)}说明`}>
+              {getAssumptionDisplay(scheme).map((assumption) => (
                 <li key={assumption}>{assumption}</li>
               ))}
             </ul>

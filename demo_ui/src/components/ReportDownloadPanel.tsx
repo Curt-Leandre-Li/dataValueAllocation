@@ -19,7 +19,7 @@ type ReportDownloadPanelProps = {
 };
 
 const demoNotice =
-  "当前为静态模拟演示，所有文件均由浏览器根据页面当前参数即时生成，不连接后端，不包含真实患者信息，不代表最终合同分成。";
+  "当前为本地联调演示，页面参数提交本地 demo API 计算；不连接外部系统，不包含真实患者信息，不代表最终合同分成。";
 
 function downloadTextFile(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
@@ -49,7 +49,7 @@ function buildMarkdownReport({
   const allocationRows = calculation.hospitalAllocations
     .map(
       (allocation) =>
-        `| ${allocation.name} | ${formatNumber(allocation.shuyuanContribution)} | ${formatPercent(allocation.contributionShare)} | ${formatCurrency(allocation.allocatedAmount)} |`
+        `| ${allocation.name} | ${formatNumber(allocation.shuyuanContribution)} | ${formatNumber(allocation.shuyuanContribution)} | ${formatPercent(allocation.contributionShare)} | ${formatCurrency(allocation.allocatedAmount)} |`
     )
     .join("\n");
 
@@ -81,24 +81,25 @@ ${selectedRows}
 
 ## 来源方分配模拟
 
-| 来源方 | 数元贡献 | 贡献占比 | 分配金额 |
-| --- | ---: | ---: | ---: |
+| 来源方 | 调整数元 | DAUS score | 贡献占比 | 分配金额 |
+| --- | ---: | ---: | ---: | ---: |
 ${allocationRows}
 
 ## 演示边界
 
 - 当前下载材料仅用于会议讲解。
 - 不包含真实患者信息、真实医院数据或生产系统输出。
-- Shapley 正式分配在字段级边际贡献输入不足时仍应显示为输入不足，不应补造结果。
+- DAUS Shapley 测算在字段级边际贡献输入不足时仍应显示为输入不足，不应补造结果。
 - 最终分成需结合授权范围、合同约定、合规审查和商务谈判确认。
 `;
 }
 
 function buildAllocationCsv(calculation: ScenarioCalculation) {
-  const header = "来源方,数元贡献,贡献占比,分配金额,演示说明";
+  const header = "来源方,调整数元,DAUS score,贡献占比,分配金额,演示说明";
   const rows = calculation.hospitalAllocations.map((allocation) =>
     [
       allocation.name,
+      allocation.shuyuanContribution.toString(),
       allocation.shuyuanContribution.toString(),
       formatPercent(allocation.contributionShare),
       allocation.allocatedAmount.toFixed(2),
@@ -120,7 +121,7 @@ function buildRunSummaryJson({
   return JSON.stringify(
     {
       artifact_type: "demo_run_summary",
-      generated_by: "browser_static_demo",
+      generated_by: "local_demo_api_frontend",
       is_demo_data: true,
       disclaimer: demoNotice,
       scenario: {
@@ -146,8 +147,8 @@ function buildRunSummaryJson({
         })),
       },
       boundaries: [
-        "ui_only_demo",
-        "no_backend_server",
+        "local_demo_api_only",
+        "no_external_api",
         "no_real_patient_data",
         "no_final_contract_split",
       ],

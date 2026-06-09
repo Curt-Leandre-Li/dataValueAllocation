@@ -4,6 +4,8 @@ export type DemoAllocationParticipant = {
   participantId: string;
   participantName: string;
   contributionValue?: number;
+  adjustedShuyuan?: number;
+  dausScore?: number;
   allocatedAmount: number;
   sharePercent?: number;
 };

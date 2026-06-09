@@ -15,7 +15,7 @@ const explanationSteps = [
   },
   {
     title: "分来源方收益池",
-    copy: "把平均边际贡献转成贡献占比，再分配医院来源方收益池。",
+    copy: "DAUS 把平均边际贡献转成贡献占比，再作为来源方收益池模拟分配的依据。",
   },
 ];
 
@@ -25,7 +25,7 @@ export function ShapleyContributionExplainer({
   return (
     <section className="section shapley-panel" aria-labelledby="shapley-panel-title">
       <div className="section-heading">
-        <p className="eyebrow">贡献测算基础</p>
+        <p className="eyebrow">DAUS 贡献效用评分</p>
         <h2 id="shapley-panel-title">{demo.title}</h2>
         <p>{demo.subtitle}</p>
       </div>
@@ -59,7 +59,7 @@ export function ShapleyContributionExplainer({
         </article>
 
         <article className="shapley-card formula-card">
-          <h3>计算口径</h3>
+          <h3>DAUS 边际贡献口径</h3>
           <div className="formula-block">
             φᵢ = 参与方 i 在所有加入顺序下的平均边际贡献
           </div>
@@ -88,8 +88,8 @@ export function ShapleyContributionExplainer({
         </article>
 
         <article className="shapley-card">
-          <h3>Shapley 贡献测算结果</h3>
-          <div className="executive-table" role="table" aria-label="Shapley 贡献测算结果">
+          <h3>DAUS 贡献测算结果</h3>
+          <div className="executive-table" role="table" aria-label="DAUS 贡献测算结果">
             <div className="executive-table-row table-head" role="row">
               <span role="columnheader">来源方</span>
               <span role="columnheader">贡献值</span>
@@ -104,7 +104,7 @@ export function ShapleyContributionExplainer({
             ))}
           </div>
           <p className="table-caption">
-            贡献值不是上传数据量，而是平均边际贡献。它用于说明每家医院对整体项目效用的相对贡献。
+            DAUS score 不是上传数据量，而是平均边际贡献形成的贡献效用分。它用于说明每家医院对整体项目效用的相对贡献。
           </p>
         </article>
       </div>

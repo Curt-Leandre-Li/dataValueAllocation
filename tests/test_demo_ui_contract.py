@@ -13,7 +13,9 @@ EXPECTED_SCENARIO_NAMES = {
     "糖尿病慢病管理",
     "传染病监测预警",
 }
-REQUIRED_DEMO_NOTICE = "演示版本：当前数据为模拟数据，不包含真实患者信息。"
+REQUIRED_DEMO_NOTICE = (
+    "本地演示：页面使用本地 demo API 返回的分配模拟结果，不连接外部系统，不包含真实患者信息。"
+)
 EXPECTED_SHUYUAN_IDS = {
     "ONC_DEMO",
     "ONC_DIAG",
@@ -52,6 +54,7 @@ REQUIRED_C3F_COMPONENTS = {
     "RegistrationBoundaryPanel.tsx",
 }
 REQUIRED_PHASE6_DATA_FILES = {
+    "api/allocationSimulation.ts",
     "domain/shuyuan.ts",
     "domain/allocation.ts",
     "domain/quality.ts",
@@ -92,7 +95,7 @@ REQUIRED_C3F_COPY = {
     "质量因子分档",
     "专家估算",
     "模拟样例",
-    "implementation_assumption_pending_product_approval",
+    "60–70 分档为演示假设，待产品确认",
     "资源与合规登记边界",
     "字段目录上传",
     "数据字典上传",
@@ -101,6 +104,41 @@ REQUIRED_C3F_COPY = {
     "当前本地演示不执行登记",
     "不是法律认证",
     "不代表最终合同分成",
+}
+REQUIRED_PLATFORM_WORKBENCH_COPY = {
+    "项目总览",
+    "数元计量",
+    "质量评估",
+    "分配模拟",
+    "报告中心",
+    "审计日志",
+    "任务工作区",
+    "诊断侧栏",
+    "当前任务",
+    "后端状态",
+    "输入充分性",
+    "下一步动作",
+    "准备输入",
+    "运行模拟",
+    "查看结果",
+    "处理不足",
+    "导出材料",
+}
+REQUIRED_PLATFORM_MODULE_IDS = {
+    "overview",
+    "shuyuan",
+    "quality",
+    "allocation",
+    "reports",
+    "audit",
+}
+REQUIRED_MODULE_VIEW_COPY = {
+    "平台总览",
+    "数元计量工作台",
+    "质量评估工作台",
+    "分配模拟工作台",
+    "报告中心工作台",
+    "审计日志工作台",
 }
 MOCK_HOSPITAL_IDS = {
     "mock_hospital_a",
@@ -176,7 +214,11 @@ def test_demo_ui_phase6_modules_and_domain_files_exist() -> None:
     }
     data_domain_paths = {
         path.relative_to(SRC_DIR).as_posix()
-        for path in [*(SRC_DIR / "data").glob("*.ts"), *(SRC_DIR / "domain").glob("*.ts")]
+        for path in [
+            *(SRC_DIR / "api").glob("*.ts"),
+            *(SRC_DIR / "data").glob("*.ts"),
+            *(SRC_DIR / "domain").glob("*.ts"),
+        ]
     }
 
     assert REQUIRED_PHASE6_COMPONENTS.issubset(component_names)
@@ -226,6 +268,38 @@ def test_demo_ui_c3f_prd_copy_is_present() -> None:
 
     for phrase in REQUIRED_C3F_COPY:
         assert phrase in combined_text
+
+
+def test_demo_ui_uses_platform_workbench_shell_from_ui_concept() -> None:
+    combined_text = "\n".join(read_visible_ui_texts().values())
+    app_source = (SRC_DIR / "App.tsx").read_text(encoding="utf-8")
+
+    for phrase in REQUIRED_PLATFORM_WORKBENCH_COPY:
+        assert phrase in combined_text
+
+    assert "platform-shell" in app_source
+    assert "platform-sidebar" in app_source
+    assert "workbench-main" in app_source
+    assert "module-insight-panel" in app_source
+    assert "platform-hero" not in app_source
+
+
+def test_demo_ui_left_navigation_drives_module_views() -> None:
+    combined_text = "\n".join(read_visible_ui_texts().values())
+    app_source = (SRC_DIR / "App.tsx").read_text(encoding="utf-8")
+
+    for module_id in REQUIRED_PLATFORM_MODULE_IDS:
+        assert f'id: "{module_id}"' in app_source
+        assert f'case "{module_id}"' in app_source
+
+    for phrase in REQUIRED_MODULE_VIEW_COPY:
+        assert phrase in combined_text
+
+    assert 'useState<PlatformModuleId>("overview")' in app_source
+    assert "setActiveModule(moduleItem.id)" in app_source
+    assert "activeModule === moduleItem.id" in app_source
+    assert "diagnostic-sidebar" not in app_source
+    assert "details-grid" not in app_source
 
 
 def test_demo_ui_marks_demo_sources_and_expert_assumptions() -> None:
@@ -301,6 +375,18 @@ def test_demo_ui_has_no_runtime_external_network_dependency() -> None:
     assert "openai" not in source_text
     assert "requests" not in source_text
     assert "httpx" not in source_text
+
+
+def test_demo_ui_only_calls_local_demo_api_route() -> None:
+    api_source = (SRC_DIR / "api" / "allocationSimulation.ts").read_text(
+        encoding="utf-8"
+    )
+    source_text = "\n".join(read_ui_source_texts().values())
+
+    assert '"/api/allocation/simulate"' in api_source
+    assert "fetch(LOCAL_ALLOCATION_SIMULATION_ENDPOINT" in api_source
+    assert not re.search(r"fetch\([\"']https?://", source_text)
+    assert "static fallback" not in source_text.lower()
 
 
 def test_demo_ui_does_not_bundle_secret_or_environment_references() -> None:

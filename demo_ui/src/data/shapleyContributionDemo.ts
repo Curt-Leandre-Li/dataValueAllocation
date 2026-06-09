@@ -1,11 +1,11 @@
 import type { ShapleyBusinessDemo } from "../domain/allocation";
 
 export const shapleyContributionDemo: ShapleyBusinessDemo = {
-  title: "Shapley 贡献拆解：从边际贡献到来源方收益分配",
+  title: "DAUS 贡献效用评分：从边际贡献到来源方收益分配",
   subtitle:
     "用一个模拟肺癌辅助诊断项目说明：不是简单按数据量分钱，而是看每家医院加入合作后，为整体项目带来的平均新增价值。",
   conclusion:
-    "在本模拟案例中，医院 A 的边际贡献最高，医院 B 次之，医院 C 虽然单独贡献较低，但与其他医院组合后仍产生增量价值。因此，来源方收益池按照 Shapley 贡献占比分配。",
+    "在本模拟案例中，医院 A 的边际贡献最高，医院 B 次之，医院 C 虽然单独贡献较低，但与其他医院组合后仍产生增量价值。因此，DAUS 先形成贡献占比，再作为来源方收益池模拟分配依据。",
   participants: [
     {
       name: "医院 A",
@@ -45,5 +45,5 @@ export const shapleyContributionDemo: ShapleyBusinessDemo = {
   distinctionNote:
     "这里展示的是来源方收益池内的模拟分配，不等同于最终合同分成。最终分成仍需结合授权范围、合同约定、合规审查和商务谈判确认。",
   simulationNotice:
-    "当前为模拟贡献数据，用于演示合作博弈下的数据方边际贡献测算逻辑。未来可接入真实模型训练结果、SHAP 值或特征重要性数据进行替换。",
+    "当前为模拟贡献数据，用于演示 DAUS 在合作博弈下的数据方边际贡献测算逻辑。未来可接入真实模型训练结果、SHAP 值或特征重要性数据进行替换。",
 };

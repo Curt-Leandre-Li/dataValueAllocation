@@ -9,6 +9,7 @@ export type HospitalContribution = {
   id: string;
   name: string;
   shuyuanContribution: number;
+  contractRatio?: number;
 };
 
 export type QualityReadinessItem = {
