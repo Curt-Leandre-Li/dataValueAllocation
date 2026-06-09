@@ -234,6 +234,10 @@ def render_allocation_confirmation_statement(bundle: ShuyuanReportingBundle) -> 
         "hidden scoring multiplier.",
         "",
     ]
+    daus_lines = render_daus_explanation_section(bundle)
+    if daus_lines:
+        lines.extend(daus_lines)
+        lines.append("")
     if selected_scheme is None:
         lines.extend(
             (
@@ -277,6 +281,69 @@ def render_allocation_confirmation_statement(bundle: ShuyuanReportingBundle) -> 
         lines.extend(("", "## Other Scheme Diagnostics", ""))
         lines.extend(diagnostic_lines)
     return "\n".join(lines) + "\n"
+
+
+def render_daus_explanation_section(bundle: ShuyuanReportingBundle) -> list[str]:
+    daus_result = bundle.daus_result
+    if daus_result is None:
+        return [
+            "## DAUS Contribution Utility Scoring",
+            "",
+            "DAUS result: not provided.",
+            "No DAUS score, Shapley contribution, or contribution share is fabricated.",
+        ]
+
+    source_types = tuple(getattr(daus_result, "source_types", ()))
+    source_basis = ", ".join(source_types) if source_types else "not supplied"
+    measured_status = (
+        "measured contribution evidence"
+        if source_types and set(source_types) == {"measured_data"}
+        else "simulation or non-measured contribution evidence"
+    )
+    lines = [
+        "## DAUS Contribution Utility Scoring",
+        "",
+        "DAUS turns supplied public contribution evidence into participant "
+        "utility scores for negotiation and simulation support. It is not final "
+        "price adjudication or a signed contract split.",
+        f"- status: {getattr(daus_result, 'status', '')}",
+        f"- calculation_mode: {getattr(daus_result, 'calculation_mode', '')}",
+        f"- used_shapley: {_format_value(getattr(daus_result, 'used_shapley', False))}",
+        f"- evidence_basis: {source_basis}",
+        f"- measured_status: {measured_status}",
+        f"- total_daus_score: {_format_value(getattr(daus_result, 'total_daus_score', ''))}",
+        "",
+        "| participant | role | adjusted_shuyuan | DAUS score | contribution share | source type | confidence |",
+        "|---|---|---:|---:|---:|---|---:|",
+    ]
+    vectors = tuple(getattr(daus_result, "participant_vectors", ()))
+    if not vectors:
+        lines.append("| not_provided | not_provided |  |  |  |  |  |")
+    for vector in vectors:
+        lines.append(
+            "| "
+            f"{getattr(vector, 'participant_id', '')} | "
+            f"{getattr(vector, 'role', '')} | "
+            f"{_format_value(getattr(vector, 'adjusted_shuyuan', ''))} | "
+            f"{_format_value(getattr(vector, 'daus_score', ''))} | "
+            f"{_format_value(getattr(vector, 'contribution_share', ''))} | "
+            f"{getattr(vector, 'contribution_source_type', '')} | "
+            f"{_format_value(getattr(vector, 'confidence_level', ''))} |"
+        )
+    assumptions = tuple(getattr(daus_result, "assumptions", ()))
+    if assumptions:
+        lines.extend(("", "DAUS assumptions:"))
+        lines.extend(f"- {assumption}" for assumption in assumptions)
+    audit_records = tuple(getattr(daus_result, "audit_records", ()))
+    if audit_records:
+        lines.extend(("", "DAUS audit notes:"))
+        lines.extend(
+            "- "
+            f"{getattr(record, 'event_type', '')}: "
+            f"{getattr(record, 'message', '')}"
+            for record in audit_records
+        )
+    return lines
 
 
 def render_compliance_audit_summary(bundle: ShuyuanReportingBundle) -> str:
@@ -401,7 +468,33 @@ def _collect_assumptions(
                             source_type=allocation.contribution_source_type,
                         )
                     )
+    if bundle.daus_result is not None:
+        daus_source_type = _daus_source_type(bundle.daus_result)
+        assumptions.extend(
+            ReportAssumption(
+                category="daus",
+                text=assumption,
+                source_type=daus_source_type,
+            )
+            for assumption in getattr(bundle.daus_result, "assumptions", ())
+        )
+        assumptions.extend(
+            ReportAssumption(
+                category="daus_audit",
+                text=getattr(record, "message", ""),
+                source_type=getattr(record, "source_type", daus_source_type),
+            )
+            for record in getattr(bundle.daus_result, "audit_records", ())
+            if getattr(record, "message", "")
+        )
     return tuple(assumptions)
+
+
+def _daus_source_type(daus_result: object) -> str:
+    source_types = tuple(getattr(daus_result, "source_types", ()))
+    if len(source_types) == 1:
+        return source_types[0]
+    return "simulation"
 
 
 def _write_allocation_simulation_comparison(

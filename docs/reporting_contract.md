@@ -22,12 +22,15 @@ The Shuyuan MVP artifact writer consumes a `ShuyuanReportingBundle` containing:
 - public allocation result object
 - public quality assessment result object, when available
 - public Shuyuan measurement result objects, when available
+- public DAUS result object, when available
 - public allocation simulation result object, when available
 - optional quality-report field values supplied as explicit reporting input
 - explicit `ReportAssumption` entries
 
 Reporting does not run allocation, quality scoring, or Shuyuan metering. It only
 summarizes values supplied by upstream public contracts.
+Reporting also must not run DAUS scoring; it may only render a supplied public
+DAUS result object.
 
 ## Public Reporting Contracts
 
@@ -110,6 +113,7 @@ Reporting surfaces C3c contribution source types:
 - `measured_data`
 - `expert_estimate`
 - `contract_agreement`
+- `simulation`
 
 Source type is provenance only. Reporting does not use source type as a hidden
 scoring multiplier.
@@ -124,6 +128,24 @@ they are supplied:
 
 If no contract constraints are present, the allocation confirmation statement
 states that no contract constraints were configured.
+
+## DAUS Reporting Disclosure
+
+When a public DAUS result is supplied, reporting includes a DAUS explanation
+section. The section discloses:
+
+- DAUS contribution-utility scoring status;
+- participant vectors;
+- adjusted Shuyuan;
+- DAUS score;
+- contribution share;
+- whether Shapley/marginal contribution calculation was used;
+- whether the evidence is measured, expert-estimated, contract-agreed, or
+  simulated;
+- assumptions and audit notes.
+
+The section must state that DAUS is negotiation and simulation support. It is
+not final price adjudication or a signed contract split.
 
 Required full-process audit log event types:
 

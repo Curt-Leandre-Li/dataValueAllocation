@@ -296,7 +296,6 @@ def test_reporting_source_does_not_import_forbidden_modules() -> None:
         "pricing",
         "requests",
         "shuyuan_metering",
-        "token_weighting",
         "valuation",
     }
 

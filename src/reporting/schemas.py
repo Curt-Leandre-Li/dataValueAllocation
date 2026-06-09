@@ -17,6 +17,7 @@ REPORT_SOURCE_TYPES = frozenset(
         "public_result",
         "reporting_input",
         "rule_check",
+        "simulation",
     }
 )
 
@@ -216,6 +217,7 @@ class ShuyuanReportingBundle:
     quality_result: object | None = None
     shuyuan_measurement_results: tuple[object, ...] = ()
     allocation_simulation_result: object | None = None
+    daus_result: object | None = None
     selected_scheme_id: str = ""
     quality_report_fields: Mapping[str, str] = field(default_factory=dict)
     assumptions: tuple[ReportAssumption, ...] | list[ReportAssumption] = field(
