@@ -37,7 +37,13 @@ scope.
 - Manual calibration records reason, adjustment magnitude, and approver in
   allocation simulation and must conserve the participant pool.
 - Contribution inputs now carry explicit allocation provenance source typing:
-  measured_data / expert_estimate / contract_agreement.
+  measured_data / expert_estimate / contract_agreement, with `simulation`
+  allowed only for clearly labelled DAUS/demo simulation evidence.
+- DAUS is now the contribution-utility layer between Shuyuan metering and
+  allocation. Shapley/marginal contribution calculation belongs in DAUS when
+  field/model contribution evidence exists; final allocation still combines
+  contract constraints, role-pool ratios, negotiation/manual confirmation, and
+  audit records.
 - The 60 <= score < 70 -> 0.9 quality-factor band is now exposed as an
   implementation assumption pending product approval, not a PRD fact.
 - C3e reporting now exposes PRD formal report names, required quality report
@@ -89,9 +95,9 @@ The PRD formula is:
 字段调用数元成本 = 基础数元 × 场景系数 × 质量调整因子
 ```
 
-The repository has a `src/shuyuan_metering/` package that is intended to be the
-canonical formula surface. C3 must continue to preserve one canonical formula
-source and keep `src/token_weighting/` as deprecated compatibility only.
+The repository has a `src/shuyuan_metering/` package that is the canonical
+formula surface. C3 must continue to preserve one canonical formula source and
+must not reintroduce a separate legacy metering package.
 
 ## Quality Status
 
@@ -110,9 +116,11 @@ Compliance risk must not be handled as a quality-factor multiplier.
 ## Allocation and Contract Status
 
 Weighted contribution and contract-ratio simulation are separate schemes.
-Shapley requires field-level model contribution estimates. Final formal
-allocation may include negotiation results, authorization scope, contract
-constraints, and manual confirmation.
+DAUS prepares contribution-utility scores before allocation. Shapley requires
+field-level model contribution estimates and is a DAUS marginal-contribution
+method, not a direct final contract split. Final formal allocation may include
+negotiation results, authorization scope, contract constraints, role-pool
+ratios, and manual confirmation.
 
 C3c update: allocation simulation now supports explicit contribution source
 typing, fixed service fees, floors, caps, and traceable manual calibration.
@@ -148,6 +156,10 @@ Reporting surfaces C3c contribution source types as provenance only and exposes
 fixed service fees, floor/cap diagnostics, manual adjustment magnitude/reason/
 approver, and invalid/not-applicable constraint diagnostics when they are
 present in public allocation simulation results.
+
+Reporting can also render a supplied public DAUS result. It explains adjusted
+Shuyuan, DAUS score, contribution share, Shapley usage, source type, confidence,
+assumptions, and audit notes without recalculating DAUS.
 
 The C3d 60-70 quality-factor band remains an implementation assumption pending
 product approval. C3e surfaces

@@ -2,9 +2,10 @@
 
 ## Purpose
 
-The allocation module estimates how value should be distributed across medical
-data contributors. It is an MVP boundary for contribution-based allocation, not
-a full pricing, valuation, ingestion, or product workflow.
+The allocation module simulates how prepared contribution weights may be used in
+revenue allocation scenarios. DAUS produces the contribution-utility weights
+upstream. Allocation is not a full pricing, valuation, ingestion, or product
+workflow.
 
 ## Inputs
 
@@ -13,29 +14,31 @@ The allocation layer consumes prepared participant-level inputs:
 - participant identifier and display name
 - sample count
 - feature count
-- model utility signal
+- DAUS score or other prepared contribution signal
 - non-scoring metadata for traceability
 
-Quality assessment can inform upstream governance or readiness decisions before
-allocation. It is not used as a direct allocation weight in the current model.
+Quality assessment can inform upstream governance or Shuyuan/DAUS preparation.
+It is not used as a hidden direct allocation weight.
 
 ## Allocation Logic
 
-The model is contribution-based. Each participant is evaluated through prepared
-signals and a model utility measure. This can support allocation simulation, but
-it must not be presented as an unconditional final signed contract split.
+The allocation model consumes prepared contribution weights, such as DAUS
+scores, and applies simulation schemes plus contract constraints. This can
+support negotiation, but it must not be presented as an unconditional final
+signed contract split.
 
-Per PRD, Shapley is a conditional revenue allocation simulation available when
-field-level model contribution estimate inputs exist. If those inputs are
-missing, the system should return input-insufficient / not_applicable instead
-of fabricating a Shapley result from generic participant-level utility scores.
+Per DAUS design, Shapley/marginal contribution calculation sits in the DAUS
+contribution-utility layer. It is available when field-level model contribution
+estimate inputs exist. If those inputs are missing, DAUS or allocation-facing
+simulation should return input-insufficient / not_applicable instead of
+fabricating a Shapley result from generic participant-level utility scores.
 
 Leadership wording:
 
 ```text
-Shapley 方案是有条件的收益分配模拟：只有在具备字段级模型贡献估算输入时才适用。
-如果缺少这些输入，系统应明确显示“输入不足/不适用”，不能编造结果。
-最终正式分配仍需结合谈判结果、合同约束、授权范围和人工确认。
+DAUS 是贡献效用评分层：Shapley/边际贡献只是在具备字段级模型贡献估算输入时使用的贡献测算方法。
+如果缺少这些输入，系统应明确显示“输入不足/不适用”，不能编造实测贡献结果。
+最终正式分配仍需结合谈判结果、合同约束、角色池比例、授权范围、人工确认和审计记录。
 ```
 
 Metadata is not a scoring channel. It may help identify or trace a run, but it
