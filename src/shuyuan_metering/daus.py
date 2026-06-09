@@ -11,12 +11,10 @@ try:
         DAUS_MODE_ADJUSTED_SHUYUAN,
         DAUS_STATUS_APPLICABLE,
         DAUS_STATUS_NOT_APPLICABLE,
-        DAUSContributionInput,
         DAUSParticipantVector,
         DAUSResult,
         DAUSUtilityConfig,
         calculate_daus,
-        daus_result_to_contribution_input_batch,
     )
     from daus.schemas import (
         normalize_assumptions,
@@ -33,12 +31,10 @@ except ModuleNotFoundError as exc:
         DAUS_MODE_ADJUSTED_SHUYUAN,
         DAUS_STATUS_APPLICABLE,
         DAUS_STATUS_NOT_APPLICABLE,
-        DAUSContributionInput,
         DAUSParticipantVector,
         DAUSResult,
         DAUSUtilityConfig,
         calculate_daus,
-        daus_result_to_contribution_input_batch,
     )
     from src.daus.schemas import (
         normalize_assumptions,
@@ -48,6 +44,19 @@ except ModuleNotFoundError as exc:
         require_text,
         to_decimal,
     )
+
+try:
+    from daus_adapters.daus_to_allocation import (
+        daus_result_to_contribution_input_batch,
+    )
+    from daus_adapters.shuyuan_to_daus import legacy_signal_to_daus_input
+except ModuleNotFoundError as exc:
+    if exc.name != "daus_adapters":
+        raise
+    from src.daus_adapters.daus_to_allocation import (
+        daus_result_to_contribution_input_batch,
+    )
+    from src.daus_adapters.shuyuan_to_daus import legacy_signal_to_daus_input
 
 
 STATUS_APPLICABLE = DAUS_STATUS_APPLICABLE
@@ -316,7 +325,7 @@ def build_daus_participant_utilities(
         return _not_applicable_result(missing_reason, normalized_assumptions)
 
     canonical_result = calculate_daus(
-        tuple(_canonical_input(signal) for signal in signals),
+        tuple(legacy_signal_to_daus_input(signal) for signal in signals),
         DAUSUtilityConfig(
             shapley_mode="disabled",
             assumptions=normalized_assumptions,
@@ -346,35 +355,6 @@ def daus_utilities_to_contribution_input_batch(
         metadata=dict(metadata or {}),
         constraints=dict(constraints or {}),
     )
-
-
-def _canonical_input(signal: DausParticipantSignalInput) -> DAUSContributionInput:
-    assert signal.scenario_fit_score is not None
-    assert signal.coverage_score is not None
-    assert signal.scarcity_score is not None
-    assert signal.trust_score is not None
-    if signal.scenario_fit_score <= 0:
-        raise ValueError("scenario_fit_score must be positive for canonical DAUS.")
-    return DAUSContributionInput(
-        participant_id=signal.participant_id,
-        role=signal.participant_display_name or signal.participant_id,
-        measured_shuyuan=signal.total_measured_shuyuan_cost,
-        quality_score=signal.trust_score * Decimal("100"),
-        scenario_factor=signal.scenario_fit_score,
-        coverage_score=signal.coverage_score * Decimal("100"),
-        scarcity_score=signal.scarcity_score * Decimal("100"),
-        sample_score=Decimal("100") if signal.sample_count > 0 else Decimal("0"),
-        model_contribution_score=None,
-        expert_score=signal.trust_score * Decimal("100"),
-        contribution_source_type=signal.contribution_source_type,
-        confidence_level=signal.trust_score,
-        evidence=signal.contribution_source_label or signal.source_assumption or "legacy DAUS compatibility input",
-        assumptions=(
-            signal.source_assumption
-            or "Legacy DAUS compatibility input supplied without source assumption.",
-        ),
-    )
-
 
 def _legacy_result_from_canonical(
     canonical_result: DAUSResult,

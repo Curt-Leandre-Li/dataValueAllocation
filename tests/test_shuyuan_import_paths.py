@@ -67,27 +67,3 @@ def test_src_path_top_level_import_exposes_public_contracts() -> None:
     )
 
     assert "shuyuan_metering import OK" in result.stdout
-
-
-def test_token_weighting_top_level_shim_import_still_works() -> None:
-    result = run_python(
-        """
-import sys
-sys.path.insert(0, "src")
-import token_weighting
-print("token_weighting shim import OK")
-"""
-    )
-
-    assert "token_weighting shim import OK" in result.stdout
-
-
-def test_token_weighting_namespace_shim_import_still_works() -> None:
-    result = run_python(
-        """
-import src.token_weighting
-print("src.token_weighting shim import OK")
-"""
-    )
-
-    assert "src.token_weighting shim import OK" in result.stdout

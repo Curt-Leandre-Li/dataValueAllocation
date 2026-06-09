@@ -8,6 +8,14 @@ from .aggregator import (
     aggregate_measurement_results,
     aggregate_weighted_shuyuan,
 )
+from .daus import (
+    DausComponentWeights,
+    DausParticipantSignalInput,
+    DausParticipantUtility,
+    DausUtilityResult,
+    build_daus_participant_utilities,
+    daus_utilities_to_contribution_input_batch,
+)
 from .rules import (
     measure_shuyuan,
     measure_shuyuan_batch,
@@ -29,6 +37,10 @@ from .schemas import (
 
 __all__ = [
     "BaseShuyuanMapping",
+    "DausComponentWeights",
+    "DausParticipantSignalInput",
+    "DausParticipantUtility",
+    "DausUtilityResult",
     "MedicalFieldShuyuan",
     "ParticipantShuyuanContribution",
     "QualityAdjustmentFactor",
@@ -40,6 +52,8 @@ __all__ = [
     "WeightedMedicalShuyuan",
     "aggregate_measurement_results",
     "aggregate_weighted_shuyuan",
+    "build_daus_participant_utilities",
+    "daus_utilities_to_contribution_input_batch",
     "measure_shuyuan",
     "measure_shuyuan_batch",
     "measurement_results_to_contribution_input_batch",

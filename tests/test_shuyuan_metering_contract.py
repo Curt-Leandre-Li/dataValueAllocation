@@ -2,11 +2,8 @@ from __future__ import annotations
 
 from dataclasses import fields
 from decimal import Decimal
-import importlib
 import sys
 from pathlib import Path
-
-import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -165,13 +162,3 @@ def test_public_allocation_contract_still_has_no_quality_weight_fields() -> None
     assert "quality_score" not in batch_fields
     assert "quality_weight" not in batch_fields
     assert "qualityweight" not in batch_fields
-
-
-def test_deprecated_token_weighting_rules_delegate_to_shuyuan_metering() -> None:
-    sys.modules.pop("token_weighting.rules", None)
-
-    with pytest.warns(DeprecationWarning):
-        token_rules = importlib.import_module("token_weighting.rules")
-
-    assert token_rules.measure_shuyuan is shuyuan_metering.measure_shuyuan
-    assert token_rules.measure_shuyuan_batch is shuyuan_metering.measure_shuyuan_batch

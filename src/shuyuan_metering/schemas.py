@@ -11,6 +11,8 @@ SCENARIO_SOURCE_TYPES = frozenset(
 QUALITY_SOURCE_TYPES = frozenset(
     {"rule_check", "expert_estimate", "demo_fixture"}
 )
+MIN_SCENARIO_COEFFICIENT = Decimal("0.1")
+MAX_SCENARIO_COEFFICIENT = Decimal("1.9")
 
 
 def _require_text(value: str, field_name: str) -> str:
@@ -124,8 +126,11 @@ class ScenarioCoefficient:
 
     def __post_init__(self) -> None:
         coefficient = _to_decimal(self.coefficient, "scenario_coefficient")
-        if coefficient <= 0:
-            raise ValueError("scenario_coefficient must be positive.")
+        if (
+            coefficient < MIN_SCENARIO_COEFFICIENT
+            or coefficient > MAX_SCENARIO_COEFFICIENT
+        ):
+            raise ValueError("scenario_coefficient must be between 0.1 and 1.9.")
 
         object.__setattr__(
             self,
@@ -284,8 +289,6 @@ class MedicalFieldShuyuan:
         metadata: Mapping[str, Any] | None = None,
         **legacy_kwargs: Any,
     ) -> None:
-        if shuyuan_id is None:
-            shuyuan_id = legacy_kwargs.pop("token_id", None)
         if legacy_kwargs:
             unexpected = ", ".join(sorted(legacy_kwargs))
             raise TypeError(f"Unexpected field(s): {unexpected}")
@@ -305,10 +308,6 @@ class MedicalFieldShuyuan:
         _require_text(self.participant_id, "participant_id")
         if self.sample_count < 0:
             raise ValueError("sample_count must be non-negative.")
-
-    @property
-    def token_id(self) -> str:
-        return self.shuyuan_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -336,10 +335,6 @@ class ShuyuanValueFactors:
             * self.scarcity_weight
         )
 
-    @property
-    def token_weight(self) -> float:
-        return self.shuyuan_weight
-
 
 @dataclass(frozen=True, slots=True, init=False)
 class WeightedMedicalShuyuan:
@@ -354,8 +349,6 @@ class WeightedMedicalShuyuan:
         value_factors: ShuyuanValueFactors | None = None,
         **legacy_kwargs: Any,
     ) -> None:
-        if shuyuan is None:
-            shuyuan = legacy_kwargs.pop("token", None)
         if value_factors is None:
             value_factors = legacy_kwargs.pop("weight_factors", None)
         if legacy_kwargs:
@@ -374,16 +367,8 @@ class WeightedMedicalShuyuan:
         return self.value_factors.shuyuan_weight
 
     @property
-    def token(self) -> MedicalFieldShuyuan:
-        return self.shuyuan
-
-    @property
     def weight_factors(self) -> ShuyuanValueFactors:
         return self.value_factors
-
-    @property
-    def token_weight(self) -> float:
-        return self.shuyuan_weight
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -410,11 +395,6 @@ class ParticipantShuyuanContribution:
         if total_measured_shuyuan_cost is None:
             total_measured_shuyuan_cost = legacy_kwargs.pop(
                 "total_shuyuan_weight",
-                None,
-            )
-        if total_measured_shuyuan_cost is None:
-            total_measured_shuyuan_cost = legacy_kwargs.pop(
-                "total_token_weight",
                 None,
             )
         if legacy_kwargs:
@@ -453,8 +433,4 @@ class ParticipantShuyuanContribution:
 
     @property
     def total_shuyuan_weight(self) -> Decimal:
-        return self.total_measured_shuyuan_cost
-
-    @property
-    def total_token_weight(self) -> Decimal:
         return self.total_measured_shuyuan_cost
