@@ -66,10 +66,12 @@ generation internals.
 contract-backed constraints.
 
 Valid `contribution_source_type` values are `measured_data`,
-`expert_estimate`, and `contract_agreement`. The source type is provenance for
-assumptions and audit. It is not a multiplier and must not alter contribution
-scores or allocation amounts. The backward-compatible default is
+`expert_estimate`, `contract_agreement`, and `simulation`. The source type is
+provenance for assumptions and audit. It is not a multiplier and must not alter
+contribution scores or allocation amounts. The backward-compatible default is
 `expert_estimate`; PRD-facing preparation paths should set it explicitly.
+`simulation` must be used only when DAUS or demo preparation clearly labels the
+contribution evidence as simulated rather than measured.
 
 Metadata is resolver context, not a scoring input. `AllocationPipeline` strips
 batch and participant metadata before utility-function building and allocation
@@ -97,14 +99,14 @@ measured_shuyuan_cost = base_shuyuan
                       * quality_adjustment_factor
 ```
 
-`base_shuyuan` must be non-negative. `scenario_coefficient` and
-`quality_adjustment_factor` must be positive. Compliance risk must not be used
-as a pricing multiplier.
+`base_shuyuan` must be non-negative. `scenario_coefficient` must be within
+`[0.1, 1.9]`. `quality_adjustment_factor` must be positive. Compliance risk
+must not be used as a pricing multiplier.
 
-The deprecated package path `src/token_weighting/` is a compatibility shim only.
 The old `clinical_value_weight * model_contribution_weight * scarcity_weight`
-formula may appear only behind deprecated compatibility helpers. It is not the
-current MVP Shuyuan formula and must not regain independent implementation.
+helper behavior is retained only as deprecated Shuyuan-named helpers inside
+`src/shuyuan_metering/`. It is not the current MVP Shuyuan formula and must not
+regain independent implementation.
 
 ## Allocation Output Contract
 
@@ -125,7 +127,10 @@ splits.
 ## Allocation Simulation Contract
 
 `src/allocation/simulation.py` adds side-by-side simulation without changing the
-stable `AllocationPipeline` path. The available simulation allocators are:
+stable `AllocationPipeline` path. DAUS sits upstream as the contribution-utility
+scoring layer; allocation consumes DAUS or other prepared public contribution
+signals and applies simulation schemes, contract constraints, role-pool ratios,
+and manual-confirmation boundaries. The available simulation allocators are:
 
 - `WeightedContributionAllocator`
 - `ContractRatioAllocator`
@@ -138,8 +143,10 @@ non-negative and sum to 1. `ShapleySimulationAllocator` returns
 `not_applicable` with a reason when required field-level marginal contribution
 inputs are missing; it must not fabricate Shapley values.
 
-Per PRD, Shapley is part of allocation simulation. Shapley requires field-level
-model contribution estimate inputs and must return input-insufficient /
+Per PRD and DAUS design, Shapley/marginal contribution calculation belongs in
+the DAUS contribution-utility layer when field/model contribution evidence is
+available. The allocation-layer `ShapleySimulationAllocator` consumes prepared
+marginal contribution values and must return input-insufficient /
 `not_applicable` when those inputs are missing. Shapley must not fabricate
 results from generic participant-level utility scores and must not be described
 as the final signed contract split.
@@ -189,6 +196,29 @@ callers that intentionally preserve the previous prepared-utility semantics.
 
 Metadata remains trace context only and must never become a hidden scoring
 channel.
+
+## Local Demo API Boundary
+
+`src/demo_api/` is a local-only wrapper for presentation linkage between
+`demo_ui/` and the existing allocation simulation layer. It exposes
+`POST /api/allocation/simulate` through Python standard-library HTTP handling
+and does not add a new allocation engine.
+
+The request contains scenario id, record count, selected Shuyuan items,
+temporary Shuyuan unit price, and prepared participant contribution entries.
+The response contains status, metrics, 30% / 40% / 30% revenue pools, simulation
+schemes, diagnostics, and demo data disclosure.
+
+The first local API version returns weighted contribution and contract-ratio
+schemes when inputs are sufficient. Shapley remains `not_applicable` without
+explicit field-level marginal contribution inputs. It must not fabricate
+Shapley values from participant-level utility or UI state.
+
+This local API is not a production API, deployment surface, upload parser,
+database integration, authentication layer, external API client, MAR engine,
+valuation engine, or production pricing engine. Frontend failure handling must
+show that the backend is unavailable instead of falling back to static allocation
+results.
 
 ## Artifact Contract
 

@@ -42,6 +42,7 @@ def test_valid_contribution_source_types_are_accepted() -> None:
         ContributionSourceType.MEASURED_DATA.value,
         ContributionSourceType.EXPERT_ESTIMATE.value,
         ContributionSourceType.CONTRACT_AGREEMENT.value,
+        ContributionSourceType.SIMULATION.value,
     ):
         prepared = participant(
             "participant-1",
@@ -111,12 +112,12 @@ def test_contribution_source_type_does_not_change_allocation_amounts() -> None:
             participant(
                 "participant-1",
                 2.0,
-                contribution_source_type=ContributionSourceType.CONTRACT_AGREEMENT.value,
+                contribution_source_type=ContributionSourceType.SIMULATION.value,
             ),
             participant(
                 "participant-2",
                 6.0,
-                contribution_source_type=ContributionSourceType.CONTRACT_AGREEMENT.value,
+                contribution_source_type=ContributionSourceType.SIMULATION.value,
             ),
         ),
         total_amount=Decimal("80"),

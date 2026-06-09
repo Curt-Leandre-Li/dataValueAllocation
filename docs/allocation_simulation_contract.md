@@ -5,7 +5,13 @@ current simulation boundary and the C3 gaps that must be closed before claiming
 PRD consistency.
 
 `src/allocation/simulation.py` adds side-by-side allocation simulation without
-duplicating the Shuyuan formula or reporting behavior.
+duplicating the Shuyuan formula, DAUS utility scoring, or reporting behavior.
+
+DAUS is the contribution-utility layer. Shapley/marginal contribution
+calculation belongs there when field/model contribution evidence exists.
+Allocation consumes the prepared public contribution weights produced by DAUS or
+other upstream preparation layers and then applies allocation simulation,
+contract constraints, role-pool ratios, and manual confirmation boundaries.
 
 The legacy `AllocationPipeline` remains a prepared-utility compatibility path.
 It is not the canonical PRD-facing Shapley simulation interface. PRD-facing
@@ -49,11 +55,13 @@ Valid source types are:
 - `measured_data`
 - `expert_estimate`
 - `contract_agreement`
+- `simulation`
 
 `contribution_source_label` and `source_assumption` may carry concise public
 audit context. For backward compatibility, the default source type is
 `expert_estimate`; PRD-facing preparation layers should set the source type
-explicitly.
+explicitly. `simulation` is allowed only when DAUS or demo preparation clearly
+marks the contribution evidence as simulated and not measured.
 
 Source type is provenance only. Allocators must not multiply or otherwise alter
 the allocation score based on source type. Participant metadata remains
@@ -82,16 +90,18 @@ not embed a fixed demo ratio as immutable logic.
 
 ### ShapleySimulationAllocator
 
-`ShapleySimulationAllocator` is the PRD-facing simulation wrapper for Shapley.
-It requires explicit field-level model contribution estimate inputs, represented
-as configured marginal contribution values by participant. When those inputs are
-missing, it returns `not_applicable` with a reason instead of fabricating
-Shapley values from generic participant-level `model_utility_score`.
+`ShapleySimulationAllocator` is the allocation-layer wrapper for already
+prepared marginal-contribution values. In the DAUS-aligned architecture, those
+values should be produced by DAUS when field/model contribution evidence is
+available. The allocator requires explicit marginal contribution values by
+participant. When those inputs are missing, it returns `not_applicable` with a
+reason instead of fabricating Shapley values from generic participant-level
+`model_utility_score`.
 
-Per PRD, Shapley is part of allocation simulation. It is available only when
-field-level model contribution estimate inputs exist. It must not fabricate
-results from generic participant-level utility scores, and it must not be
-described as the final signed contract split.
+Per PRD and DAUS design, Shapley is part of contribution-utility simulation. It
+is available only when field-level model contribution estimate inputs exist. It
+must not fabricate results from generic participant-level utility scores, and it
+must not be described as the final signed contract split.
 
 Contract-ratio allocation is a separate scheme. Final formal allocation may
 include negotiation results, authorization scope, contract constraints, and
@@ -165,9 +175,10 @@ the participant pool is conserved together with the separate service-fee rows.
 ## Boundaries
 
 Allocation simulation does not parse uploads, recompute Shuyuan metering,
-consume quality score as a hidden channel, read metadata as scoring evidence,
-generate reports, or change reporting behavior. Reporting should consume these
-public result objects only if a later reporting phase explicitly adds support.
+recompute DAUS utility scoring, consume quality score as a hidden channel, read
+metadata as scoring evidence, generate reports, or change reporting behavior.
+Reporting should consume these public result objects only if a later reporting
+phase explicitly adds support.
 
 ## Remaining PRD Boundary
 
