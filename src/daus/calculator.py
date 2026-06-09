@@ -5,17 +5,21 @@ from typing import Iterable
 
 from .audit import input_audit_record, result_audit_record
 from .schemas import (
-    DAUS_MODE_ADJUSTED_SHUYUAN,
+    DAUS_MODE_ADJUSTED_UTILITY,
     DAUS_MODE_SHAPLEY,
     DAUS_SHAPLEY_AUTO,
     DAUS_SHAPLEY_DISABLED,
     DAUS_SHAPLEY_REQUIRED,
     DAUS_STATUS_APPLICABLE,
     DAUS_STATUS_NOT_APPLICABLE,
-    DAUSAuditRecord,
+    AuditRecord,
+    ContributionSignal,
+    ContributionSubject,
     DAUSContributionInput,
     DAUSResult,
     DAUSUtilityConfig,
+    UtilityComputationInput,
+    UtilityComputationResult,
 )
 from .utility import (
     apply_scores_to_vectors,
@@ -25,22 +29,25 @@ from .utility import (
 
 
 def calculate_daus(
-    contribution_inputs: Iterable[DAUSContributionInput],
+    contribution_inputs: Iterable[DAUSContributionInput | UtilityComputationInput],
     config: DAUSUtilityConfig | None = None,
-) -> DAUSResult:
+) -> UtilityComputationResult:
     effective_config = config or DAUSUtilityConfig()
-    inputs = tuple(contribution_inputs)
+    inputs = tuple(_normalize_computation_input(item) for item in contribution_inputs)
     if not inputs:
         assumptions = (
             *effective_config.assumptions,
-            "No DAUS contribution inputs were supplied.",
+            "No contribution signals were supplied.",
         )
-        audit_record = DAUSAuditRecord(
+        audit_record = AuditRecord(
             event_type="result_finalized",
             source_type="simulation",
             config=effective_config.public_dict(),
             assumptions=assumptions,
-            message="DAUS returned not_applicable because no inputs were supplied.",
+            message=(
+                "DAUS returned not_applicable because no contribution signals "
+                "were supplied."
+            ),
         )
         return DAUSResult(
             status=DAUS_STATUS_NOT_APPLICABLE,
@@ -48,7 +55,7 @@ def calculate_daus(
             total_daus_score=Decimal("0"),
             contribution_shares={},
             used_shapley=False,
-            calculation_mode=DAUS_MODE_ADJUSTED_SHUYUAN,
+            calculation_mode=DAUS_MODE_ADJUSTED_UTILITY,
             source_types=(),
             assumptions=assumptions,
             audit_records=(audit_record,),
@@ -75,7 +82,7 @@ def calculate_daus(
     ):
         assumptions = (
             *effective_config.assumptions,
-            "Shapley was required but field/model contribution evidence was missing.",
+            "Shapley was required but field/model contribution signals were missing.",
         )
         result = DAUSResult(
             status=DAUS_STATUS_NOT_APPLICABLE,
@@ -105,14 +112,14 @@ def calculate_daus(
         )
     else:
         scores = {
-            vector.participant_id: vector.adjusted_shuyuan
+            vector.participant_id: vector.adjusted_utility
             for vector in vectors
         }
         used_shapley = False
-        calculation_mode = DAUS_MODE_ADJUSTED_SHUYUAN
+        calculation_mode = DAUS_MODE_ADJUSTED_UTILITY
         shapley_assumption = (
             "No complete field/model contribution evidence was supplied; DAUS used "
-            "deterministic adjusted-Shuyuan contribution mode."
+            "deterministic adjusted-utility contribution mode."
         )
 
     vectors_with_scores = apply_scores_to_vectors(vectors, scores)
@@ -129,7 +136,7 @@ def calculate_daus(
         not_applicable_reason = "total DAUS score is zero"
         assumptions = (
             *assumptions,
-            "DAUS did not allocate by hidden equal split when total score was zero.",
+            "DAUS did not create hidden equal shares when total score was zero.",
         )
 
     result = DAUSResult(
@@ -147,42 +154,61 @@ def calculate_daus(
     return _with_result_audit(result, effective_config)
 
 
-def daus_result_to_contribution_input_batch(
-    result: DAUSResult,
-    *,
-    total_amount: float | None = None,
-):
-    ContributionInputBatch, ParticipantContributionInput = _allocation_contracts()
-    participant_inputs = tuple(
-        ParticipantContributionInput(
-            participant_id=vector.participant_id,
-            participant_display_name=vector.role,
-            model_utility_score=float(vector.daus_score),
-            contribution_source_type=vector.contribution_source_type,
-            contribution_source_label="DAUS contribution utility score",
-            source_assumption=(
-                "DAUS score is contribution-utility evidence for negotiation "
-                "and simulation, not a final contract split."
-            ),
-            metadata={
-                "daus_calculation_mode": result.calculation_mode,
-                "daus_used_shapley": result.used_shapley,
-                "daus_status": result.status,
-            },
-        )
-        for vector in result.participant_vectors
+def _normalize_computation_input(
+    item: DAUSContributionInput | UtilityComputationInput,
+) -> UtilityComputationInput:
+    if isinstance(item, UtilityComputationInput):
+        return item
+    if not isinstance(item, DAUSContributionInput):
+        raise ValueError("calculate_daus requires contribution evidence inputs.")
+    source_type = item.contribution_source_type
+    confidence_level = item.confidence_level
+    evidence = item.evidence
+    adjustment_signals = (
+        ContributionSignal(
+            "quality",
+            item.quality_score,
+            source_type,
+            confidence_level,
+            evidence,
+        ),
+        ContributionSignal(
+            "coverage",
+            item.coverage_score,
+            source_type,
+            confidence_level,
+            evidence,
+        ),
+        ContributionSignal(
+            "scarcity",
+            item.scarcity_score,
+            source_type,
+            confidence_level,
+            evidence,
+        ),
+        ContributionSignal(
+            "sample",
+            item.sample_score,
+            source_type,
+            confidence_level,
+            evidence,
+        ),
     )
-    return ContributionInputBatch(
-        participant_inputs=participant_inputs,
-        total_amount=total_amount,
-        metadata={
-            "daus_status": result.status,
-            "daus_calculation_mode": result.calculation_mode,
-        },
+    return UtilityComputationInput(
+        subject=ContributionSubject(subject_id=item.participant_id, label=item.role),
+        measured_contribution_units=item.measured_contribution_units,
+        context_factor=item.scenario_factor,
+        adjustment_signals=adjustment_signals,
+        model_contribution_score=item.model_contribution_score,
+        expert_score=item.expert_score,
+        contribution_source_type=source_type,
+        confidence_level=confidence_level,
+        evidence=evidence,
+        assumptions=item.assumptions,
     )
 
 
-def _reject_duplicate_participants(inputs: tuple[DAUSContributionInput, ...]) -> None:
+def _reject_duplicate_participants(inputs: tuple[UtilityComputationInput, ...]) -> None:
     seen: set[str] = set()
     duplicates: set[str] = set()
     for contribution_input in inputs:
@@ -202,7 +228,10 @@ def _zero_scores(vectors) -> dict[str, Decimal]:
     return {vector.participant_id: Decimal("0") for vector in vectors}
 
 
-def _with_result_audit(result: DAUSResult, config: DAUSUtilityConfig) -> DAUSResult:
+def _with_result_audit(
+    result: UtilityComputationResult,
+    config: DAUSUtilityConfig,
+) -> UtilityComputationResult:
     return DAUSResult(
         status=result.status,
         participant_vectors=result.participant_vectors,
@@ -215,17 +244,3 @@ def _with_result_audit(result: DAUSResult, config: DAUSUtilityConfig) -> DAUSRes
         audit_records=(*result.audit_records, result_audit_record(result, config)),
         not_applicable_reason=result.not_applicable_reason,
     )
-
-
-def _allocation_contracts():
-    if __package__ and __package__.startswith("src."):
-        from src.allocation import ContributionInputBatch, ParticipantContributionInput
-
-        return ContributionInputBatch, ParticipantContributionInput
-    try:
-        from allocation import ContributionInputBatch, ParticipantContributionInput
-    except ModuleNotFoundError as exc:
-        if exc.name != "allocation":
-            raise
-        from src.allocation import ContributionInputBatch, ParticipantContributionInput
-    return ContributionInputBatch, ParticipantContributionInput

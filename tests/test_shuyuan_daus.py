@@ -20,11 +20,11 @@ from allocation.simulation import (
     run_allocation_simulation,
 )
 from daus import (
-    DAUSContributionInput,
     DAUSUtilityConfig,
     calculate_daus,
-    daus_result_to_contribution_input_batch,
 )
+from daus_adapters.daus_to_allocation import daus_result_to_contribution_input_batch
+from daus_adapters.shuyuan_to_daus import legacy_signal_to_daus_input
 import shuyuan_metering.daus as legacy_daus
 from shuyuan_metering import (
     DausComponentWeights,
@@ -63,30 +63,6 @@ def legacy_signal(
     )
 
 
-def canonical_input_from_legacy(
-    signal: DausParticipantSignalInput,
-) -> DAUSContributionInput:
-    assert signal.scenario_fit_score is not None
-    assert signal.coverage_score is not None
-    assert signal.scarcity_score is not None
-    assert signal.trust_score is not None
-    return DAUSContributionInput(
-        participant_id=signal.participant_id,
-        role=signal.participant_display_name,
-        measured_shuyuan=signal.total_measured_shuyuan_cost,
-        quality_score=signal.trust_score * Decimal("100"),
-        scenario_factor=signal.scenario_fit_score,
-        coverage_score=signal.coverage_score * Decimal("100"),
-        scarcity_score=signal.scarcity_score * Decimal("100"),
-        sample_score=Decimal("100"),
-        expert_score=signal.trust_score * Decimal("100"),
-        contribution_source_type=signal.contribution_source_type,
-        confidence_level=signal.trust_score,
-        evidence=signal.contribution_source_label,
-        assumptions=(signal.source_assumption,),
-    )
-
-
 def legacy_result() -> DausUtilityResult:
     with pytest.warns(DeprecationWarning, match="deprecated compatibility only"):
         return build_daus_participant_utilities(
@@ -118,7 +94,7 @@ def canonical_result():
         ),
     )
     return calculate_daus(
-        tuple(canonical_input_from_legacy(signal) for signal in signals),
+        tuple(legacy_signal_to_daus_input(signal) for signal in signals),
         DAUSUtilityConfig(
             shapley_mode="disabled",
             assumptions=(
@@ -266,4 +242,5 @@ def test_legacy_module_has_no_independent_daus_calculation_logic() -> None:
     for fragment in forbidden_fragments:
         assert fragment not in source
     assert "calculate_daus(" in source
+    assert "legacy_signal_to_daus_input(" in source
     assert "daus_result_to_contribution_input_batch(" in source

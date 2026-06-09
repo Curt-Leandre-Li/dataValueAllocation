@@ -3,18 +3,18 @@ from __future__ import annotations
 from decimal import Decimal
 
 from .schemas import (
-    DAUSAuditRecord,
-    DAUSContributionInput,
-    DAUSResult,
     DAUSUtilityConfig,
+    AuditRecord,
+    UtilityComputationInput,
+    UtilityComputationResult,
 )
 
 
 def input_audit_record(
-    contribution_input: DAUSContributionInput,
+    contribution_input: UtilityComputationInput,
     config: DAUSUtilityConfig,
-) -> DAUSAuditRecord:
-    return DAUSAuditRecord(
+) -> AuditRecord:
+    return AuditRecord(
         event_type="input_validated",
         participant_id=contribution_input.participant_id,
         source_type=contribution_input.contribution_source_type,
@@ -27,11 +27,11 @@ def input_audit_record(
 
 
 def result_audit_record(
-    result: DAUSResult,
+    result: UtilityComputationResult,
     config: DAUSUtilityConfig,
-) -> DAUSAuditRecord:
+) -> AuditRecord:
     source_type = result.source_types[0] if len(result.source_types) == 1 else "simulation"
-    return DAUSAuditRecord(
+    return AuditRecord(
         event_type="result_finalized",
         source_type=source_type,
         confidence_level=_minimum_confidence(result),
@@ -40,12 +40,12 @@ def result_audit_record(
         message=(
             "DAUS result finalized with Shapley marginal contribution."
             if result.used_shapley
-            else "DAUS result finalized with adjusted-Shuyuan contribution mode."
+            else "DAUS result finalized with adjusted-utility contribution mode."
         ),
     )
 
 
-def _minimum_confidence(result: DAUSResult) -> Decimal:
+def _minimum_confidence(result: UtilityComputationResult) -> Decimal:
     if not result.participant_vectors:
         return Decimal("0")
     return min(vector.confidence_level for vector in result.participant_vectors)

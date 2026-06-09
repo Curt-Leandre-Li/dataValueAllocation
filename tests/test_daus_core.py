@@ -13,37 +13,40 @@ SRC_DIR = ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from allocation import ContributionInputBatch
 from daus import (
-    DAUS_MODE_ADJUSTED_SHUYUAN,
+    DAUS_MODE_ADJUSTED_UTILITY,
     DAUS_MODE_SHAPLEY,
     DAUS_STATUS_APPLICABLE,
     DAUS_STATUS_NOT_APPLICABLE,
-    DAUSContributionInput,
+    ContributionSignal,
+    ContributionSubject,
     DAUSUtilityConfig,
+    UtilityComputationInput,
     calculate_daus,
-    daus_result_to_contribution_input_batch,
 )
-from reporting import ReportingRunInput, ShuyuanReportingBundle
-from reporting.shuyuan_artifacts import render_daus_explanation_section
 
 
 def daus_input(
     participant_id: str,
-    measured_shuyuan: str,
+    measured_contribution_units: str,
     *,
     source_type: str = "measured_data",
     model_contribution_score: str | None = None,
-) -> DAUSContributionInput:
-    return DAUSContributionInput(
-        participant_id=participant_id,
-        role=f"医院 {participant_id.upper()}",
-        measured_shuyuan=Decimal(measured_shuyuan),
-        quality_score=Decimal("100"),
-        scenario_factor=Decimal("1"),
-        coverage_score=Decimal("100"),
-        scarcity_score=Decimal("100"),
-        sample_score=Decimal("100"),
+) -> UtilityComputationInput:
+    source_confidence = Decimal("0.8")
+    return UtilityComputationInput(
+        subject=ContributionSubject(
+            subject_id=participant_id,
+            label=f"Participant {participant_id.upper()}",
+        ),
+        measured_contribution_units=Decimal(measured_contribution_units),
+        context_factor=Decimal("1"),
+        adjustment_signals=(
+            contribution_signal("quality", "100", source_type, source_confidence),
+            contribution_signal("coverage", "100", source_type, source_confidence),
+            contribution_signal("scarcity", "100", source_type, source_confidence),
+            contribution_signal("sample", "100", source_type, source_confidence),
+        ),
         model_contribution_score=(
             None
             if model_contribution_score is None
@@ -51,27 +54,43 @@ def daus_input(
         ),
         expert_score=Decimal("80"),
         contribution_source_type=source_type,
-        confidence_level=Decimal("0.8"),
+        confidence_level=source_confidence,
         evidence=f"{source_type} fixture evidence",
         assumptions=(f"{source_type} DAUS test assumption",),
     )
 
 
-def test_single_participant_adjusted_shuyuan_formula() -> None:
+def contribution_signal(
+    signal_name: str,
+    score: str,
+    source_type: str = "measured_data",
+    confidence_level: Decimal = Decimal("0.9"),
+) -> ContributionSignal:
+    return ContributionSignal(
+        signal_name=signal_name,
+        score=Decimal(score),
+        source_type=source_type,
+        confidence_level=confidence_level,
+        evidence=f"{signal_name} contribution signal fixture",
+    )
+
+
+def test_single_subject_adjusted_utility_formula() -> None:
     result = calculate_daus(
         (
-            DAUSContributionInput(
-                participant_id="a",
-                role="医院 A",
-                measured_shuyuan=Decimal("100"),
-                quality_score=Decimal("90"),
-                scenario_factor=Decimal("1.2"),
-                coverage_score=Decimal("80"),
-                scarcity_score=Decimal("50"),
-                sample_score=Decimal("100"),
+            UtilityComputationInput(
+                subject=ContributionSubject(subject_id="a", label="Participant A"),
+                measured_contribution_units=Decimal("100"),
+                context_factor=Decimal("1.2"),
+                adjustment_signals=(
+                    contribution_signal("quality", "90"),
+                    contribution_signal("coverage", "80"),
+                    contribution_signal("scarcity", "50"),
+                    contribution_signal("sample", "100"),
+                ),
                 contribution_source_type="measured_data",
                 confidence_level=Decimal("0.9"),
-                evidence="measured Shuyuan fixture",
+                evidence="measured contribution signal fixture",
             ),
         )
     )
@@ -79,6 +98,8 @@ def test_single_participant_adjusted_shuyuan_formula() -> None:
     vector = result.participant_vectors[0]
     assert result.status == DAUS_STATUS_APPLICABLE
     assert vector.adjusted_shuyuan == Decimal("43.200")
+    assert vector.measured_contribution_units == Decimal("100")
+    assert vector.adjusted_utility == Decimal("43.200")
     assert vector.daus_score == Decimal("43.200")
     assert vector.contribution_share == Decimal("1")
     assert result.used_shapley is False
@@ -91,6 +112,31 @@ def test_multi_participant_scores_normalize_to_one() -> None:
     assert result.contribution_shares["a"] == Decimal("0.25")
     assert result.contribution_shares["b"] == Decimal("0.75")
     assert sum(result.contribution_shares.values()) == Decimal("1.00")
+
+
+def test_core_accepts_generic_contribution_signals() -> None:
+    result = calculate_daus(
+        (
+            UtilityComputationInput(
+                subject=ContributionSubject(subject_id="subject-a"),
+                measured_contribution_units=Decimal("100"),
+                adjustment_signals=(
+                    contribution_signal("signal_strength", "50"),
+                    contribution_signal("signal_reliability", "40"),
+                ),
+                contribution_source_type="simulation",
+                confidence_level=Decimal("0.5"),
+                evidence="generic contribution evidence fixture",
+            ),
+        )
+    )
+
+    vector = result.participant_vectors[0]
+
+    assert vector.adjusted_utility == Decimal("20.00")
+    assert vector.contribution_share == Decimal("1")
+    assert vector.quality_factor == Decimal("1")
+    assert vector.coverage_factor == Decimal("1")
 
 
 def test_duplicate_participant_id_is_rejected() -> None:
@@ -108,26 +154,43 @@ def test_empty_input_returns_not_applicable_result() -> None:
 
 
 def test_negative_values_are_rejected() -> None:
-    with pytest.raises(ValueError, match="measured_shuyuan must be non-negative"):
-        daus_input("a", "-1")
+    with pytest.raises(
+        ValueError,
+        match="measured_contribution_units must be non-negative",
+    ):
+        UtilityComputationInput(
+            subject=ContributionSubject(subject_id="a", label="Participant A"),
+            measured_contribution_units=Decimal("-1"),
+            context_factor=Decimal("1"),
+            adjustment_signals=(
+                contribution_signal("quality", "100"),
+                contribution_signal("coverage", "100"),
+                contribution_signal("scarcity", "100"),
+                contribution_signal("sample", "100"),
+            ),
+            contribution_source_type="measured_data",
+            confidence_level=Decimal("0.9"),
+            evidence="negative contribution fixture",
+        )
 
-    with pytest.raises(ValueError, match="scenario_factor must be positive"):
-        DAUSContributionInput(
-            participant_id="a",
-            role="医院 A",
-            measured_shuyuan=Decimal("1"),
-            quality_score=Decimal("100"),
-            scenario_factor=Decimal("-1"),
-            coverage_score=Decimal("100"),
-            scarcity_score=Decimal("100"),
-            sample_score=Decimal("100"),
+    with pytest.raises(ValueError, match="context_factor must be positive"):
+        UtilityComputationInput(
+            subject=ContributionSubject(subject_id="a", label="Participant A"),
+            measured_contribution_units=Decimal("1"),
+            context_factor=Decimal("-1"),
+            adjustment_signals=(
+                contribution_signal("quality", "100"),
+                contribution_signal("coverage", "100"),
+                contribution_signal("scarcity", "100"),
+                contribution_signal("sample", "100"),
+            ),
             contribution_source_type="measured_data",
             confidence_level=Decimal("0.9"),
             evidence="invalid factor fixture",
         )
 
 
-def test_source_types_are_retained_in_vectors_and_allocation_adapter() -> None:
+def test_source_types_are_retained_in_vectors() -> None:
     result = calculate_daus(
         (
             daus_input("a", "20", source_type="measured_data"),
@@ -135,22 +198,15 @@ def test_source_types_are_retained_in_vectors_and_allocation_adapter() -> None:
             daus_input("c", "20", source_type="simulation"),
         )
     )
-    batch = daus_result_to_contribution_input_batch(result, total_amount=90.0)
 
-    assert isinstance(batch, ContributionInputBatch)
     assert [vector.contribution_source_type for vector in result.participant_vectors] == [
         "measured_data",
         "expert_estimate",
         "simulation",
     ]
-    assert [item.contribution_source_type for item in batch.participant_inputs] == [
-        "measured_data",
-        "expert_estimate",
-        "simulation",
-    ]
 
 
-def test_shapley_and_adjusted_shuyuan_modes_have_consistent_output_shape() -> None:
+def test_shapley_and_adjusted_utility_modes_have_consistent_output_shape() -> None:
     adjusted = calculate_daus(
         (daus_input("a", "30"), daus_input("b", "70")),
         DAUSUtilityConfig(shapley_mode="disabled"),
@@ -162,7 +218,7 @@ def test_shapley_and_adjusted_shuyuan_modes_have_consistent_output_shape() -> No
         )
     )
 
-    assert adjusted.calculation_mode == DAUS_MODE_ADJUSTED_SHUYUAN
+    assert adjusted.calculation_mode == DAUS_MODE_ADJUSTED_UTILITY
     assert shapley.calculation_mode == DAUS_MODE_SHAPLEY
     assert adjusted.used_shapley is False
     assert shapley.used_shapley is True
@@ -194,18 +250,31 @@ def test_audit_records_include_source_type_config_and_assumptions() -> None:
     assert any(record.source_type == "simulation" for record in result.audit_records)
 
 
-def test_reporting_renders_supplied_daus_result_without_recalculation() -> None:
-    daus_result = calculate_daus((daus_input("a", "10", source_type="simulation"),))
-    bundle = ShuyuanReportingBundle(
-        run=ReportingRunInput(run_id="daus-report-test"),
-        allocation_result=object(),
-        daus_result=daus_result,
-    )
+def test_identical_core_inputs_are_deterministic() -> None:
+    inputs = (daus_input("a", "12"), daus_input("b", "8"))
 
-    section = "\n".join(render_daus_explanation_section(bundle))
+    first = calculate_daus(inputs)
+    second = calculate_daus(inputs)
 
-    assert "DAUS Contribution Utility Scoring" in section
-    assert "adjusted_shuyuan" in section
-    assert "DAUS score" in section
-    assert "simulation" in section
-    assert "not final price adjudication or a signed contract split" in section
+    assert first == second
+
+
+@pytest.mark.parametrize("bad_value", ("NaN", "Infinity", "-Infinity"))
+def test_non_finite_contribution_input_is_rejected(bad_value: str) -> None:
+    with pytest.raises(
+        ValueError,
+        match="measured_contribution_units must be a finite Decimal",
+    ):
+        UtilityComputationInput(
+            subject=ContributionSubject(subject_id="a"),
+            measured_contribution_units=Decimal(bad_value),
+            adjustment_signals=(
+                contribution_signal("quality", "100"),
+                contribution_signal("coverage", "100"),
+                contribution_signal("scarcity", "100"),
+                contribution_signal("sample", "100"),
+            ),
+            contribution_source_type="simulation",
+            confidence_level=Decimal("0.5"),
+            evidence="non-finite input fixture",
+        )

@@ -1,6 +1,10 @@
 from .audit import input_audit_record, result_audit_record
-from .calculator import calculate_daus, daus_result_to_contribution_input_batch
+from .calculator import calculate_daus
 from .schemas import (
+    AuditRecord,
+    ContributionSignal,
+    ContributionSubject,
+    DAUS_MODE_ADJUSTED_UTILITY,
     DAUS_MODE_ADJUSTED_SHUYUAN,
     DAUS_MODE_SHAPLEY,
     DAUS_SHAPLEY_AUTO,
@@ -14,6 +18,9 @@ from .schemas import (
     DAUSParticipantVector,
     DAUSResult,
     DAUSUtilityConfig,
+    SubjectUtilityResult,
+    UtilityComputationInput,
+    UtilityComputationResult,
 )
 from .utility import (
     apply_scores_to_vectors,
@@ -24,6 +31,10 @@ from .utility import (
 )
 
 __all__ = [
+    "AuditRecord",
+    "ContributionSignal",
+    "ContributionSubject",
+    "DAUS_MODE_ADJUSTED_UTILITY",
     "DAUS_MODE_ADJUSTED_SHUYUAN",
     "DAUS_MODE_SHAPLEY",
     "DAUS_SHAPLEY_AUTO",
@@ -37,12 +48,14 @@ __all__ = [
     "DAUSParticipantVector",
     "DAUSResult",
     "DAUSUtilityConfig",
+    "SubjectUtilityResult",
+    "UtilityComputationInput",
+    "UtilityComputationResult",
     "apply_scores_to_vectors",
     "build_participant_vector",
     "calculate_daus",
     "calculate_shapley_scores",
     "coalition_utility",
-    "daus_result_to_contribution_input_batch",
     "input_audit_record",
     "result_audit_record",
     "score_to_factor",

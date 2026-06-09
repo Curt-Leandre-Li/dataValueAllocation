@@ -6,9 +6,9 @@ from itertools import combinations
 from math import factorial
 
 from .schemas import (
-    DAUSContributionInput,
-    DAUSParticipantVector,
     DAUSUtilityConfig,
+    SubjectUtilityResult,
+    UtilityComputationInput,
 )
 
 
@@ -17,33 +17,29 @@ def score_to_factor(score: Decimal, config: DAUSUtilityConfig) -> Decimal:
 
 
 def build_participant_vector(
-    contribution_input: DAUSContributionInput,
+    contribution_input: UtilityComputationInput,
     config: DAUSUtilityConfig,
-) -> DAUSParticipantVector:
-    quality_factor = score_to_factor(contribution_input.quality_score, config)
-    coverage_factor = score_to_factor(contribution_input.coverage_score, config)
-    scarcity_factor = score_to_factor(contribution_input.scarcity_score, config)
-    sample_factor = score_to_factor(contribution_input.sample_score, config)
-    adjusted_shuyuan = (
-        contribution_input.measured_shuyuan
-        * quality_factor
-        * contribution_input.scenario_factor
-        * coverage_factor
-        * scarcity_factor
-        * sample_factor
-    )
-    return DAUSParticipantVector(
+) -> SubjectUtilityResult:
+    signal_factors = {
+        signal.signal_name: score_to_factor(signal.score, config)
+        for signal in contribution_input.adjustment_signals
+    }
+    adjusted_utility = contribution_input.measured_contribution_units
+    adjusted_utility *= contribution_input.context_factor
+    for factor in signal_factors.values():
+        adjusted_utility *= factor
+    return SubjectUtilityResult(
         participant_id=contribution_input.participant_id,
         role=contribution_input.role,
-        measured_shuyuan=contribution_input.measured_shuyuan,
-        adjusted_shuyuan=adjusted_shuyuan,
-        daus_score=adjusted_shuyuan,
+        measured_shuyuan=contribution_input.measured_contribution_units,
+        adjusted_shuyuan=adjusted_utility,
+        daus_score=adjusted_utility,
         contribution_share=Decimal("0"),
-        quality_factor=quality_factor,
-        scenario_factor=contribution_input.scenario_factor,
-        coverage_factor=coverage_factor,
-        scarcity_factor=scarcity_factor,
-        sample_factor=sample_factor,
+        quality_factor=signal_factors.get("quality", Decimal("1")),
+        scenario_factor=contribution_input.context_factor,
+        coverage_factor=signal_factors.get("coverage", Decimal("1")),
+        scarcity_factor=signal_factors.get("scarcity", Decimal("1")),
+        sample_factor=signal_factors.get("sample", Decimal("1")),
         contribution_source_type=contribution_input.contribution_source_type,
         confidence_level=contribution_input.confidence_level,
         evidence=contribution_input.evidence,
@@ -53,14 +49,14 @@ def build_participant_vector(
 
 
 def coalition_utility(
-    vectors: tuple[DAUSParticipantVector, ...],
+    vectors: tuple[SubjectUtilityResult, ...],
     participant_ids: frozenset[str],
     config: DAUSUtilityConfig,
 ) -> Decimal:
     if not participant_ids:
         return Decimal("0")
     base_utility = sum(
-        vector.adjusted_shuyuan
+        vector.adjusted_utility
         for vector in vectors
         if vector.participant_id in participant_ids
     )
@@ -68,7 +64,7 @@ def coalition_utility(
 
 
 def calculate_shapley_scores(
-    vectors: tuple[DAUSParticipantVector, ...],
+    vectors: tuple[SubjectUtilityResult, ...],
     config: DAUSUtilityConfig,
 ) -> dict[str, Decimal]:
     participant_ids = tuple(vector.participant_id for vector in vectors)
@@ -98,9 +94,9 @@ def calculate_shapley_scores(
 
 
 def apply_scores_to_vectors(
-    vectors: tuple[DAUSParticipantVector, ...],
+    vectors: tuple[SubjectUtilityResult, ...],
     scores: dict[str, Decimal],
-) -> tuple[DAUSParticipantVector, ...]:
+) -> tuple[SubjectUtilityResult, ...]:
     total_score = sum(scores.values())
     if total_score <= 0:
         return tuple(

@@ -12,7 +12,8 @@ DAUS_SOURCE_TYPES = frozenset(
 DAUS_STATUS_APPLICABLE = "applicable"
 DAUS_STATUS_NOT_APPLICABLE = "not_applicable"
 
-DAUS_MODE_ADJUSTED_SHUYUAN = "adjusted_shuyuan"
+DAUS_MODE_ADJUSTED_UTILITY = "adjusted_utility"
+DAUS_MODE_ADJUSTED_SHUYUAN = DAUS_MODE_ADJUSTED_UTILITY
 DAUS_MODE_SHAPLEY = "shapley_marginal_contribution"
 
 DAUS_SHAPLEY_AUTO = "auto"
@@ -89,7 +90,141 @@ def normalize_assumptions(assumptions: tuple[str, ...] | list[str]) -> tuple[str
 
 
 @dataclass(frozen=True, slots=True)
+class ContributionSubject:
+    subject_id: str
+    label: str = ""
+    role: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "subject_id",
+            require_text(self.subject_id, "subject_id"),
+        )
+        if self.label:
+            object.__setattr__(self, "label", self.label.strip())
+        if self.role:
+            object.__setattr__(self, "role", self.role.strip())
+
+    @property
+    def participant_id(self) -> str:
+        return self.subject_id
+
+    @property
+    def display_label(self) -> str:
+        return self.label or self.role or self.subject_id
+
+
+@dataclass(frozen=True, slots=True)
+class ContributionSignal:
+    signal_name: str
+    score: Decimal
+    source_type: str
+    confidence_level: Decimal
+    evidence: str
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "signal_name",
+            require_text(self.signal_name, "signal_name"),
+        )
+        object.__setattr__(self, "score", require_score(self.score, "score"))
+        object.__setattr__(
+            self,
+            "source_type",
+            normalize_source_type(self.source_type),
+        )
+        confidence_level = to_decimal(self.confidence_level, "confidence_level")
+        if confidence_level < 0 or confidence_level > 1:
+            raise ValueError("confidence_level must be within [0, 1].")
+        object.__setattr__(self, "confidence_level", confidence_level)
+        object.__setattr__(self, "evidence", require_text(self.evidence, "evidence"))
+
+
+@dataclass(frozen=True, slots=True)
+class UtilityComputationInput:
+    subject: ContributionSubject
+    measured_contribution_units: Decimal
+    adjustment_signals: tuple[ContributionSignal, ...] | list[ContributionSignal]
+    contribution_source_type: str
+    confidence_level: Decimal
+    evidence: str
+    context_factor: Decimal = Decimal("1")
+    model_contribution_score: Decimal | None = None
+    expert_score: Decimal | None = None
+    assumptions: tuple[str, ...] | list[str] = field(default_factory=tuple)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "measured_contribution_units",
+            require_non_negative_decimal(
+                self.measured_contribution_units,
+                "measured_contribution_units",
+            ),
+        )
+        object.__setattr__(
+            self,
+            "adjustment_signals",
+            _normalize_adjustment_signals(self.adjustment_signals),
+        )
+        object.__setattr__(
+            self,
+            "contribution_source_type",
+            normalize_source_type(self.contribution_source_type),
+        )
+        confidence_level = to_decimal(self.confidence_level, "confidence_level")
+        if confidence_level < 0 or confidence_level > 1:
+            raise ValueError("confidence_level must be within [0, 1].")
+        object.__setattr__(self, "confidence_level", confidence_level)
+        object.__setattr__(
+            self,
+            "context_factor",
+            require_positive_decimal(self.context_factor, "context_factor"),
+        )
+        object.__setattr__(
+            self,
+            "model_contribution_score",
+            optional_score(self.model_contribution_score, "model_contribution_score"),
+        )
+        object.__setattr__(
+            self,
+            "expert_score",
+            optional_score(self.expert_score, "expert_score"),
+        )
+        object.__setattr__(self, "evidence", require_text(self.evidence, "evidence"))
+        object.__setattr__(
+            self,
+            "assumptions",
+            normalize_assumptions(self.assumptions),
+        )
+
+    def adjustment_score(self, signal_name: str) -> Decimal:
+        name = require_text(signal_name, "signal_name")
+        for signal in self.adjustment_signals:
+            if signal.signal_name == name:
+                return signal.score
+        raise ValueError(f"missing required contribution signal: {name}")
+
+    @property
+    def participant_id(self) -> str:
+        return self.subject.subject_id
+
+    @property
+    def role(self) -> str:
+        return self.subject.display_label
+
+
+@dataclass(frozen=True, slots=True)
 class DAUSContributionInput:
+    """Domain-neutral contribution evidence.
+
+    `measured_shuyuan` is retained as a deprecated project-specific field name
+    for dataValueAllocation compatibility. New callers should treat
+    `measured_contribution_units` as the domain-neutral public concept.
+    """
+
     participant_id: str
     role: str
     measured_shuyuan: Decimal
@@ -159,6 +294,10 @@ class DAUSContributionInput:
             normalize_assumptions(self.assumptions),
         )
 
+    @property
+    def measured_contribution_units(self) -> Decimal:
+        return self.measured_shuyuan
+
 
 @dataclass(frozen=True, slots=True)
 class DAUSUtilityConfig:
@@ -169,7 +308,7 @@ class DAUSUtilityConfig:
     risk_penalty: Decimal = Decimal("0")
     assumptions: tuple[str, ...] | list[str] = (
         "DAUS MVP uses deterministic score-to-factor mapping.",
-        "DAUS outputs support negotiation and simulation, not final contract split.",
+        "DAUS outputs support review and simulation, not final decisions.",
     )
 
     def __post_init__(self) -> None:
@@ -210,6 +349,13 @@ class DAUSUtilityConfig:
 
 @dataclass(frozen=True, slots=True)
 class DAUSParticipantVector:
+    """Participant utility vector produced by DAUS Core.
+
+    `adjusted_shuyuan` is retained as a deprecated project-specific field name
+    for dataValueAllocation compatibility. New callers should use
+    `adjusted_utility`.
+    """
+
     participant_id: str
     role: str
     measured_shuyuan: Decimal
@@ -257,6 +403,14 @@ class DAUSParticipantVector:
             normalize_source_type(self.contribution_source_type),
         )
         object.__setattr__(self, "evidence", require_text(self.evidence, "evidence"))
+
+    @property
+    def measured_contribution_units(self) -> Decimal:
+        return self.measured_shuyuan
+
+    @property
+    def adjusted_utility(self) -> Decimal:
+        return self.adjusted_shuyuan
 
 
 @dataclass(frozen=True, slots=True)
@@ -338,3 +492,28 @@ class DAUSResult:
                 "not_applicable_reason",
                 self.not_applicable_reason.strip(),
             )
+
+
+SubjectUtilityResult = DAUSParticipantVector
+UtilityComputationResult = DAUSResult
+AuditRecord = DAUSAuditRecord
+
+
+def _normalize_adjustment_signals(
+    signals: tuple[ContributionSignal, ...] | list[ContributionSignal],
+) -> tuple[ContributionSignal, ...]:
+    if isinstance(signals, ContributionSignal) or not isinstance(signals, (tuple, list)):
+        raise ValueError("adjustment_signals must be a tuple or list of signals.")
+    normalized = tuple(signals)
+    if not normalized:
+        raise ValueError("adjustment_signals must include explicit signals.")
+    seen: set[str] = set()
+    duplicates: set[str] = set()
+    for signal in normalized:
+        if signal.signal_name in seen:
+            duplicates.add(signal.signal_name)
+        seen.add(signal.signal_name)
+    if duplicates:
+        duplicate_list = ", ".join(sorted(duplicates))
+        raise ValueError(f"duplicate contribution signal names are not allowed: {duplicate_list}")
+    return normalized
