@@ -1304,6 +1304,24 @@ The long-term DAUS duplication risk has been removed by making
   Shapley logic, allocation algorithms, pricing, MAR, database/auth, or
   production integration.
 
+## 19. Software Copyright P0 Material Cleanup
+
+P0 cleanup for Chinese software copyright application preparation:
+
+- Recommended unified application name:
+  `医疗数据数元计量与收益分配模拟系统 V1.0`.
+- Added `docs/software_copyright_application_materials.md` as the working
+  material base for the design manual, source-code scope, dependency
+  declaration, and code-page selection.
+- Replaced remaining obsolete DAUS expansion wording in active repo guidance
+  with `Data Asset Utility Shapley`.
+- Confirmed generated or third-party material should be excluded from source
+  submission, including `demo_ui/node_modules/`, `demo_ui/dist/`, lock files,
+  caches, and `docs/source_materials/`.
+- `src/token_weighting/` remains a deprecated compatibility shim and should not
+  be treated as the primary originality evidence for copyright source-code
+  pages.
+
 ## 20. Shuyuan Scenario Coefficient P1 Cleanup
 
 P1 cleanup for the Shuyuan metering contract:
@@ -1322,3 +1340,10 @@ P2/P3 follow-up items remain deferred:
 - If product governance needs recommended scenario-coefficient bands, model
   them outside the low-level schema as configuration guidance or rule policy.
 - If UI/reporting should display recommended coefficient ranges, handle that in
+  a later presentation/reporting task without changing the metering formula.
+
+Tiny documentation cleanup:
+
+- The deferred P2/P3 continuation above is retained only as a plan note for
+  future UI/reporting presentation work. It is not part of the software
+  copyright claim and does not change Shuyuan runtime behavior.
