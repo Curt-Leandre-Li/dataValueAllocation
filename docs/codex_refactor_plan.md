@@ -1264,8 +1264,8 @@ Commit-hygiene notes:
 
 ## 18. DAUS Contribution Utility Layer
 
-DAUS adds a new Data Asset Utility Scoring layer between Shuyuan metering and
-allocation. It is the contribution-utility algorithm surface for adjusted
+DAUS adds a new Data Asset Utility Shapley layer between Shuyuan metering and
+allocation. It is the contribution-attribution algorithm surface for adjusted
 Shuyuan, participant DAUS score, contribution share, source type, confidence,
 assumptions, and audit records.
 
@@ -1282,7 +1282,7 @@ Boundary decisions:
   confirmation boundaries, and audit disclosure.
 - Reporting may render a supplied public DAUS result, but must not calculate
   DAUS.
-- Demo UI copy should describe DAUS contribution utility scoring first and
+- Demo UI copy should describe DAUS contribution attribution first and
   Shapley as an optional marginal-contribution method.
 
 Validation for the DAUS phase must include targeted `tests/test_daus*.py`, the

@@ -1,20 +1,40 @@
 # DAUS Algorithm Design
 
-DAUS means Data Asset Utility Scoring, or 数据资产效用评分. It is a
-domain-neutral contribution-utility measurement framework.
+DAUS means Data Asset Utility Shapley. It is a Shapley-value variant for
+auditable data-asset contribution attribution.
+
+Traditional Data Shapley defines coalition utility as model performance:
+
+```text
+v(S) = model_performance(S)
+```
+
+DAUS replaces that model-performance utility with an auditable data-asset
+utility function:
+
+```text
+v_DAUS(S) = utility_score(S)
+```
+
+For participant `i`, DAUS still follows Shapley-style marginal contribution:
+
+```text
+marginal_i(S) = v_DAUS(S union {i}) - v_DAUS(S)
+```
 
 DAUS is not a pricing module, not a simple weighted table, and not a direct
 final-contract allocation algorithm. Its job is to transform multi-party,
 multi-field, multi-scenario contribution evidence into explainable and
-auditable participant utility scores that can be consumed by allocation
-simulation.
+auditable participant contribution attribution that can be consumed by
+allocation simulation.
 
 ## Core And Adapter Boundary
 
 DAUS is split into two layers:
 
-- DAUS Core: domain-neutral contribution evidence, utility calculation,
-  optional Shapley marginal contribution, contribution share, and audit record.
+- DAUS Core: domain-neutral contribution evidence, data-asset utility
+  calculation, optional Shapley marginal contribution, contribution share, and
+  audit record.
 - Project adapters: project-specific mapping into and out of DAUS Core.
 
 DAUS Core must not depend on Shuyuan metering, allocation, reporting, demo UI,
@@ -76,7 +96,7 @@ Module relationship:
   Project adapters may consume those public Shuyuan values as contribution
   evidence.
 - `daus` turns participant contribution evidence into adjusted utility, DAUS
-  score, contribution share, and audit records.
+  contribution attribution, contribution share, and audit records.
 - `allocation` consumes prepared public contribution scores from project
   adapters and applies
   simulation schemes, contract constraints, role-pool ratios, and manual
@@ -220,8 +240,9 @@ When model or field contribution data is supplied:
   assumptions.
 
 The MVP utility function is additive unless a future approved phase supplies
-documented interaction or risk functions. Therefore, Shapley values over the
-default utility function are explainable and deterministic.
+documented interaction or risk functions. In the additive special case, Shapley
+values equal each participant's individual utility contribution. This equality
+is a special case, not the full DAUS definition.
 
 ## Without Real Model Contribution Data
 

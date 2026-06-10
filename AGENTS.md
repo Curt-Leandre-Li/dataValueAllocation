@@ -36,8 +36,8 @@ The current stable implementation includes:
 - `src/shuyuan_metering/`: canonical package for Shuyuan metering contracts,
   the PRD formula, participant-level aggregation, and adapter output into
   allocation inputs.
-- `src/daus/`: domain-neutral Data Asset Utility Scoring contracts and
-  deterministic contribution-utility scoring.
+- `src/daus/`: domain-neutral Data Asset Utility Shapley contracts and
+  deterministic contribution-attribution support.
 - `src/daus_adapters/`: project adapters that map Shuyuan/project evidence into
   DAUS Core inputs and map DAUS Core results into allocation-ready inputs.
 - `src/allocation/`: prepared allocation contracts, participant resolution,
@@ -111,7 +111,7 @@ participant resolution from prepared contribution inputs
 additive model utility construction from model_utility_score
 exact Shapley allocation using the existing allocator backend
 canonical Shuyuan metering using base Shuyuan, scenario coefficient, and quality adjustment factor
-domain-neutral DAUS contribution-utility scoring from public contribution evidence
+domain-neutral DAUS contribution attribution from public contribution evidence
 project adapter mapping from Shuyuan/project evidence into DAUS Core
 project adapter mapping from DAUS Core results into allocation contribution inputs
 medical field Shuyuan representation
@@ -298,7 +298,7 @@ It must not modify the allocation algorithm.
 
 ## DAUS module target
 
-The canonical Data Asset Utility Scoring package path is:
+The canonical Data Asset Utility Shapley package path is:
 
 ```text
 src/daus/
