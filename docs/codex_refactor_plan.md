@@ -1303,3 +1303,22 @@ The long-term DAUS duplication risk has been removed by making
 - Forbidden legacy behavior: new DAUS formulas, independent weighted scoring,
   Shapley logic, allocation algorithms, pricing, MAR, database/auth, or
   production integration.
+
+## 20. Shuyuan Scenario Coefficient P1 Cleanup
+
+P1 cleanup for the Shuyuan metering contract:
+
+- Unified `ScenarioCoefficient` validation to positive-only semantics:
+  `scenario_coefficient > 0`.
+- Removed the previous narrow product-range constraint from the canonical
+  Shuyuan metering contract.
+- Updated direct Shuyuan measurement tests to prove small and large positive
+  coefficients are accepted while zero and negative coefficients are rejected.
+- No allocation logic, DAUS logic, reporting generation, or demo UI behavior was
+  changed.
+
+P2/P3 follow-up items remain deferred:
+
+- If product governance needs recommended scenario-coefficient bands, model
+  them outside the low-level schema as configuration guidance or rule policy.
+- If UI/reporting should display recommended coefficient ranges, handle that in

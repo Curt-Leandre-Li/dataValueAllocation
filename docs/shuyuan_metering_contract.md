@@ -47,7 +47,9 @@ type, quality factor source type, and quality policy code.
 ## Validation Rules
 
 - `base_shuyuan` must be non-negative.
-- `scenario_coefficient` must be within `[0.1, 1.9]`.
+- `scenario_coefficient` must be positive (`> 0`). The Shuyuan metering
+  contract does not impose a product-range cap; scenario governance may define
+  recommended ranges outside this schema.
 - `quality_adjustment_factor` must be positive.
 - `total_quality_score`, when supplied, must be within `[0, 100]`.
 - Standard field code must match the base mapping and scenario coefficient.

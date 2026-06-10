@@ -95,22 +95,11 @@ def test_zero_base_shuyuan_is_allowed() -> None:
     assert result.measured_shuyuan_cost == Decimal("0.000")
 
 
-@pytest.mark.parametrize("coefficient", ("0.1", "1.9"))
-def test_scenario_coefficient_boundaries_are_allowed(coefficient: str) -> None:
+@pytest.mark.parametrize("coefficient", ("0.001", "0.1", "1.9", "25"))
+def test_positive_scenario_coefficient_values_are_allowed(coefficient: str) -> None:
     result = measure_shuyuan(measurement_input(scenario_coefficient=coefficient))
 
     assert result.scenario_coefficient == Decimal(coefficient)
-
-
-@pytest.mark.parametrize("coefficient", ("0.099", "1.901"))
-def test_scenario_coefficient_outside_product_range_is_rejected(
-    coefficient: str,
-) -> None:
-    with pytest.raises(
-        ValueError,
-        match="scenario_coefficient must be between 0.1 and 1.9",
-    ):
-        measurement_input(scenario_coefficient=coefficient)
 
 
 @pytest.mark.parametrize("coefficient", ("0", "-0.1"))
@@ -119,7 +108,7 @@ def test_zero_or_negative_scenario_coefficient_is_rejected(
 ) -> None:
     with pytest.raises(
         ValueError,
-        match="scenario_coefficient must be between 0.1 and 1.9",
+        match="scenario_coefficient must be positive",
     ):
         measurement_input(scenario_coefficient=coefficient)
 

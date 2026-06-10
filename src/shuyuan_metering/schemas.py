@@ -11,10 +11,6 @@ SCENARIO_SOURCE_TYPES = frozenset(
 QUALITY_SOURCE_TYPES = frozenset(
     {"rule_check", "expert_estimate", "demo_fixture"}
 )
-MIN_SCENARIO_COEFFICIENT = Decimal("0.1")
-MAX_SCENARIO_COEFFICIENT = Decimal("1.9")
-
-
 def _require_text(value: str, field_name: str) -> str:
     if not isinstance(value, str):
         raise ValueError(f"{field_name} must be text.")
@@ -126,11 +122,8 @@ class ScenarioCoefficient:
 
     def __post_init__(self) -> None:
         coefficient = _to_decimal(self.coefficient, "scenario_coefficient")
-        if (
-            coefficient < MIN_SCENARIO_COEFFICIENT
-            or coefficient > MAX_SCENARIO_COEFFICIENT
-        ):
-            raise ValueError("scenario_coefficient must be between 0.1 and 1.9.")
+        if coefficient <= 0:
+            raise ValueError("scenario_coefficient must be positive.")
 
         object.__setattr__(
             self,
