@@ -150,4 +150,63 @@ describe("allocation simulation API adapter", () => {
       hospitalAllocations: [],
     });
   });
+
+  it("maps applicable backend MD-DShap scheme results for display", () => {
+    const mapped = mapAllocationSimulationResponse({
+      status: "applicable",
+      metrics: {
+        participant_count: 2,
+        selected_shuyuan_cost: "35",
+        total_shuyuan: "350",
+        estimated_revenue_pool: "700",
+      },
+      revenue_pools: {
+        source_pool: "210",
+        processor_pool: "280",
+        application_pool: "210",
+      },
+      schemes: [
+        {
+          scheme_id: "shapley_simulation",
+          scheme_name: "MD-DShap contribution matrix",
+          allocator_type: "shapley",
+          status: "applicable",
+          total_allocated: "210",
+          assumptions: ["MD-DShap used explicit task-level utility evidence."],
+          allocations: [
+            {
+              participant_id: "source-a",
+              participant_display_name: "Source A",
+              raw_contribution: "40",
+              normalized_share: "0.4",
+              allocated_amount: "84",
+            },
+            {
+              participant_id: "source-b",
+              participant_display_name: "Source B",
+              raw_contribution: "60",
+              normalized_share: "0.6",
+              allocated_amount: "126",
+            },
+          ],
+        },
+      ],
+      diagnostics: {
+        algorithm_strategy: "md_dshap",
+      },
+      data_disclosure: "local_demo_api_only_no_real_patient_data",
+    });
+
+    expect(mapped.schemes[0].status).toBe("applicable");
+    expect(mapped.schemes[0].assumptions[0]).toContain("MD-DShap");
+    expect(mapped.schemes[0].allocations[0]).toEqual({
+      participantId: "source-a",
+      participantName: "Source A",
+      contributionValue: 40,
+      adjustedShuyuan: 40,
+      dausScore: 40,
+      allocatedAmount: 84,
+      sharePercent: 40,
+    });
+  });
 });

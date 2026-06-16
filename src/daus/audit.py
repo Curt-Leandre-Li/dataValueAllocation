@@ -3,6 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from .schemas import (
+    DAUS_MODE_DYNAMIC_SHAPLEY,
     DAUSUtilityConfig,
     AuditRecord,
     UtilityComputationInput,
@@ -37,11 +38,7 @@ def result_audit_record(
         confidence_level=_minimum_confidence(result),
         config=config.public_dict(),
         assumptions=result.assumptions,
-        message=(
-            "DAUS result finalized with Shapley marginal contribution."
-            if result.used_shapley
-            else "DAUS result finalized with adjusted-utility contribution mode."
-        ),
+        message=_result_message(result),
     )
 
 
@@ -49,3 +46,11 @@ def _minimum_confidence(result: UtilityComputationResult) -> Decimal:
     if not result.participant_vectors:
         return Decimal("0")
     return min(vector.confidence_level for vector in result.participant_vectors)
+
+
+def _result_message(result: UtilityComputationResult) -> str:
+    if result.calculation_mode == DAUS_MODE_DYNAMIC_SHAPLEY:
+        return "DAUS result finalized with MD-DShap dynamic Shapley matrix."
+    if result.used_shapley:
+        return "DAUS result finalized with Shapley marginal contribution."
+    return "DAUS result finalized with adjusted-utility contribution mode."

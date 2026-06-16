@@ -15,10 +15,14 @@ DAUS_STATUS_NOT_APPLICABLE = "not_applicable"
 DAUS_MODE_ADJUSTED_UTILITY = "adjusted_utility"
 DAUS_MODE_ADJUSTED_SHUYUAN = DAUS_MODE_ADJUSTED_UTILITY
 DAUS_MODE_SHAPLEY = "shapley_marginal_contribution"
+DAUS_MODE_DYNAMIC_SHAPLEY = "dynamic_shapley_matrix"
 
 DAUS_SHAPLEY_AUTO = "auto"
 DAUS_SHAPLEY_DISABLED = "disabled"
 DAUS_SHAPLEY_REQUIRED = "required"
+
+DAUS_ALGORITHM_STRATEGY_LEGACY = "legacy"
+DAUS_ALGORITHM_STRATEGY_MD_DSHAP = "md_dshap"
 
 
 def require_text(value: str, field_name: str) -> str:
@@ -303,6 +307,7 @@ class DAUSContributionInput:
 class DAUSUtilityConfig:
     config_id: str = "daus_mvp_v1"
     shapley_mode: str = DAUS_SHAPLEY_AUTO
+    algorithm_strategy: str = DAUS_ALGORITHM_STRATEGY_LEGACY
     score_factor_scale: Decimal = Decimal("100")
     interaction_bonus: Decimal = Decimal("0")
     risk_penalty: Decimal = Decimal("0")
@@ -319,6 +324,11 @@ class DAUSUtilityConfig:
             DAUS_SHAPLEY_REQUIRED,
         }:
             raise ValueError("shapley_mode must be auto, disabled, or required.")
+        if self.algorithm_strategy not in {
+            DAUS_ALGORITHM_STRATEGY_LEGACY,
+            DAUS_ALGORITHM_STRATEGY_MD_DSHAP,
+        }:
+            raise ValueError("algorithm_strategy must be legacy or md_dshap.")
         scale = require_positive_decimal(self.score_factor_scale, "score_factor_scale")
         object.__setattr__(self, "score_factor_scale", scale)
         object.__setattr__(
@@ -341,6 +351,7 @@ class DAUSUtilityConfig:
         return {
             "config_id": self.config_id,
             "shapley_mode": self.shapley_mode,
+            "algorithm_strategy": self.algorithm_strategy,
             "score_factor_scale": str(self.score_factor_scale),
             "interaction_bonus": str(self.interaction_bonus),
             "risk_penalty": str(self.risk_penalty),
@@ -452,6 +463,8 @@ class DAUSResult:
     source_types: tuple[str, ...]
     assumptions: tuple[str, ...]
     audit_records: tuple[DAUSAuditRecord, ...]
+    algorithm_strategy: str = DAUS_ALGORITHM_STRATEGY_LEGACY
+    dynamic_shapley_result: Any | None = None
     not_applicable_reason: str = ""
 
     def __post_init__(self) -> None:
@@ -486,6 +499,11 @@ class DAUSResult:
         )
         object.__setattr__(self, "assumptions", normalize_assumptions(self.assumptions))
         object.__setattr__(self, "audit_records", tuple(self.audit_records))
+        if self.algorithm_strategy not in {
+            DAUS_ALGORITHM_STRATEGY_LEGACY,
+            DAUS_ALGORITHM_STRATEGY_MD_DSHAP,
+        }:
+            raise ValueError("algorithm_strategy must be legacy or md_dshap.")
         if self.not_applicable_reason:
             object.__setattr__(
                 self,

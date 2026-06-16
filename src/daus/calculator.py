@@ -5,10 +5,11 @@ from typing import Iterable
 
 from .audit import input_audit_record, result_audit_record
 from .schemas import (
+    DAUS_ALGORITHM_STRATEGY_MD_DSHAP,
     DAUS_MODE_ADJUSTED_UTILITY,
+    DAUS_MODE_DYNAMIC_SHAPLEY,
     DAUS_MODE_SHAPLEY,
     DAUS_SHAPLEY_AUTO,
-    DAUS_SHAPLEY_DISABLED,
     DAUS_SHAPLEY_REQUIRED,
     DAUS_STATUS_APPLICABLE,
     DAUS_STATUS_NOT_APPLICABLE,
@@ -21,6 +22,12 @@ from .schemas import (
     UtilityComputationInput,
     UtilityComputationResult,
 )
+from .dynamic_shapley import (
+    DYNAMIC_SHAPLEY_STATUS_APPLICABLE,
+    DynamicShapleyCache,
+    DynamicShapleyTask,
+    calculate_dynamic_shapley_matrix,
+)
 from .utility import (
     apply_scores_to_vectors,
     build_participant_vector,
@@ -31,6 +38,9 @@ from .utility import (
 def calculate_daus(
     contribution_inputs: Iterable[DAUSContributionInput | UtilityComputationInput],
     config: DAUSUtilityConfig | None = None,
+    *,
+    dynamic_shapley_tasks: Iterable[DynamicShapleyTask] = (),
+    dynamic_shapley_cache: DynamicShapleyCache | None = None,
 ) -> UtilityComputationResult:
     effective_config = config or DAUSUtilityConfig()
     inputs = tuple(_normalize_computation_input(item) for item in contribution_inputs)
@@ -59,6 +69,7 @@ def calculate_daus(
             source_types=(),
             assumptions=assumptions,
             audit_records=(audit_record,),
+            algorithm_strategy=effective_config.algorithm_strategy,
             not_applicable_reason="no DAUS contribution inputs supplied",
         )
 
@@ -76,9 +87,13 @@ def calculate_daus(
         contribution_input.model_contribution_score is not None
         for contribution_input in inputs
     )
+    uses_dynamic_strategy = (
+        effective_config.algorithm_strategy == DAUS_ALGORITHM_STRATEGY_MD_DSHAP
+    )
     if (
         effective_config.shapley_mode == DAUS_SHAPLEY_REQUIRED
         and not has_model_contribution_data
+        and not uses_dynamic_strategy
     ):
         assumptions = (
             *effective_config.assumptions,
@@ -94,13 +109,61 @@ def calculate_daus(
             source_types=_source_types(vectors),
             assumptions=assumptions,
             audit_records=input_audits,
+            algorithm_strategy=effective_config.algorithm_strategy,
             not_applicable_reason=(
                 "field/model contribution evidence is required for DAUS Shapley mode"
             ),
         )
         return _with_result_audit(result, effective_config)
 
+    dynamic_result = None
     if (
+        uses_dynamic_strategy
+        and effective_config.shapley_mode in {DAUS_SHAPLEY_AUTO, DAUS_SHAPLEY_REQUIRED}
+    ):
+        task_inputs = tuple(dynamic_shapley_tasks)
+        dynamic_result = calculate_dynamic_shapley_matrix(
+            task_inputs,
+            participant_ids=tuple(vector.participant_id for vector in vectors),
+            cache=dynamic_shapley_cache,
+            algorithm_strategy=DAUS_ALGORITHM_STRATEGY_MD_DSHAP,
+        )
+        if dynamic_result.status != DYNAMIC_SHAPLEY_STATUS_APPLICABLE:
+            assumptions = (
+                *effective_config.assumptions,
+                *dynamic_result.assumptions,
+            )
+            result = DAUSResult(
+                status=DAUS_STATUS_NOT_APPLICABLE,
+                participant_vectors=apply_scores_to_vectors(
+                    vectors,
+                    _zero_scores(vectors),
+                ),
+                total_daus_score=Decimal("0"),
+                contribution_shares=_zero_scores(vectors),
+                used_shapley=False,
+                calculation_mode=DAUS_MODE_DYNAMIC_SHAPLEY,
+                source_types=_source_types(vectors),
+                assumptions=assumptions,
+                audit_records=(*input_audits, *dynamic_result.audit_records),
+                algorithm_strategy=effective_config.algorithm_strategy,
+                dynamic_shapley_result=dynamic_result,
+                not_applicable_reason=dynamic_result.not_applicable_reason,
+            )
+            return _with_result_audit(result, effective_config)
+        scores = {
+            vector.participant_id: dynamic_result.aggregated_contributions.get(
+                vector.participant_id,
+                Decimal("0"),
+            )
+            for vector in vectors
+        }
+        used_shapley = True
+        calculation_mode = DAUS_MODE_DYNAMIC_SHAPLEY
+        shapley_assumption = (
+            "MD-DShap dynamic Shapley matrix used explicit task-level utility evidence."
+        )
+    elif (
         effective_config.shapley_mode in {DAUS_SHAPLEY_AUTO, DAUS_SHAPLEY_REQUIRED}
         and has_model_contribution_data
     ):
@@ -129,6 +192,8 @@ def calculate_daus(
         for vector in vectors_with_scores
     }
     assumptions = (*effective_config.assumptions, shapley_assumption)
+    if dynamic_result is not None:
+        assumptions = (*assumptions, *dynamic_result.assumptions)
     status = DAUS_STATUS_APPLICABLE
     not_applicable_reason = ""
     if total_score <= 0:
@@ -148,7 +213,12 @@ def calculate_daus(
         calculation_mode=calculation_mode,
         source_types=_source_types(vectors_with_scores),
         assumptions=assumptions,
-        audit_records=input_audits,
+        audit_records=(
+            *input_audits,
+            *((dynamic_result.audit_records) if dynamic_result is not None else ()),
+        ),
+        algorithm_strategy=effective_config.algorithm_strategy,
+        dynamic_shapley_result=dynamic_result,
         not_applicable_reason=not_applicable_reason,
     )
     return _with_result_audit(result, effective_config)
@@ -242,5 +312,7 @@ def _with_result_audit(
         source_types=result.source_types,
         assumptions=result.assumptions,
         audit_records=(*result.audit_records, result_audit_record(result, config)),
+        algorithm_strategy=result.algorithm_strategy,
+        dynamic_shapley_result=result.dynamic_shapley_result,
         not_applicable_reason=result.not_applicable_reason,
     )

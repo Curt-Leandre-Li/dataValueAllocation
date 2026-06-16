@@ -109,6 +109,44 @@ def test_zero_contribution_returns_not_applicable_without_equal_split() -> None:
     assert "total contribution must be positive" in weighted["not_applicable_reason"]
 
 
+def test_md_dshap_payload_returns_applicable_shapley_scheme() -> None:
+    payload = request_payload()
+    payload["algorithm_strategy"] = "md_dshap"
+    payload["md_dshap_tasks"] = (
+        {
+            "task_id": "oncology_precision_task",
+            "task_label": "Oncology precision demo task",
+            "participant_ids": ("source-a", "source-b"),
+            "task_weight": "1",
+            "utility_by_coalition": (
+                {"coalition": (), "utility": "0"},
+                {"coalition": ("source-a",), "utility": "40"},
+                {"coalition": ("source-b",), "utility": "60"},
+                {"coalition": ("source-a", "source-b"), "utility": "100"},
+            ),
+        },
+    )
+
+    result = simulate_allocation(payload)
+
+    by_scheme = {scheme["scheme_id"]: scheme for scheme in result["schemes"]}
+    shapley = by_scheme["shapley_simulation"]
+    by_allocation = {
+        allocation["participant_id"]: allocation
+        for allocation in shapley["allocations"]
+    }
+
+    assert result["diagnostics"]["algorithm_strategy"] == "md_dshap"
+    assert result["diagnostics"]["md_dshap"]["status"] == "applicable"
+    assert shapley["status"] == "applicable"
+    assert shapley["scheme_name"] == "MD-DShap contribution matrix"
+    assert by_allocation["source-a"]["raw_contribution"] == "40.0"
+    assert by_allocation["source-a"]["allocated_amount"] == "84.000"
+    assert by_allocation["source-b"]["raw_contribution"] == "60.0"
+    assert by_allocation["source-b"]["allocated_amount"] == "126.000"
+    assert any("MD-DShap" in assumption for assumption in shapley["assumptions"])
+
+
 def test_metadata_does_not_affect_allocation_response() -> None:
     first = simulate_allocation(request_payload())
     second_payload = request_payload()

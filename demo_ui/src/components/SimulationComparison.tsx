@@ -38,6 +38,9 @@ function getAssumptionDisplay(scheme: DemoAllocationScheme) {
     return ["使用本地演示场景中的显式合同约定比例。"];
   }
   if (scheme.schemeId === "shapley_simulation") {
+    if (scheme.status === "applicable") {
+      return scheme.assumptions;
+    }
     return ["需要字段级边际贡献输入，当前不补造 DAUS Shapley 结果。"];
   }
   return scheme.assumptions;

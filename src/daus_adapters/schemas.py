@@ -113,3 +113,49 @@ class ShuyuanDausEvidence:
             normalize_assumptions(self.assumptions),
         )
         object.__setattr__(self, "metadata", dict(self.metadata))
+
+
+@dataclass(frozen=True, slots=True)
+class MDDShapTaskEvidence:
+    """Project adapter input for Medical Data Unit Dynamic Shapley Matrix tasks."""
+
+    task_id: str
+    participant_ids: tuple[str, ...] | list[str]
+    utility_by_coalition: Mapping[tuple[str, ...] | frozenset[str], Decimal]
+    task_label: str = ""
+    task_weight: Decimal = Decimal("1")
+    contribution_source_type: str = "simulation"
+    evidence: str = "MD-DShap task-level utility evidence"
+    assumptions: tuple[str, ...] | list[str] = field(default_factory=tuple)
+    metadata: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "task_id", require_text(self.task_id, "task_id"))
+        participant_ids = tuple(
+            require_text(participant_id, "participant_id")
+            for participant_id in self.participant_ids
+        )
+        if len(set(participant_ids)) != len(participant_ids):
+            raise ValueError("participant_ids must be unique.")
+        if not participant_ids:
+            raise ValueError("participant_ids must include at least one item.")
+        object.__setattr__(self, "participant_ids", participant_ids)
+        if self.task_label:
+            object.__setattr__(self, "task_label", self.task_label.strip())
+        object.__setattr__(
+            self,
+            "task_weight",
+            require_non_negative_decimal(self.task_weight, "task_weight"),
+        )
+        object.__setattr__(
+            self,
+            "contribution_source_type",
+            normalize_source_type(self.contribution_source_type),
+        )
+        object.__setattr__(self, "evidence", require_text(self.evidence, "evidence"))
+        object.__setattr__(
+            self,
+            "assumptions",
+            normalize_assumptions(self.assumptions),
+        )
+        object.__setattr__(self, "metadata", dict(self.metadata))

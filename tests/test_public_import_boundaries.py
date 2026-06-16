@@ -67,6 +67,28 @@ def test_repository_root_namespace_reporting_import_works() -> None:
     assert "src.reporting import OK" in result.stdout
 
 
+def test_repository_root_namespace_daus_md_dshap_import_works() -> None:
+    result = run_python(
+        """
+        import src.daus as daus
+
+        required = [
+            "DynamicShapleyTask",
+            "ShapleyContributionMatrix",
+            "DynamicShapleyResult",
+            "DynamicShapleyCache",
+            "calculate_dynamic_shapley_matrix",
+        ]
+        missing = [name for name in required if not hasattr(daus, name)]
+        if missing:
+            raise SystemExit(f"Missing DAUS exports: {missing}")
+        print("src.daus MD-DShap import OK")
+        """
+    )
+
+    assert "src.daus MD-DShap import OK" in result.stdout
+
+
 def test_src_path_top_level_allocation_import_works() -> None:
     result = run_python(
         """
@@ -113,3 +135,27 @@ def test_src_path_top_level_reporting_import_works() -> None:
     )
 
     assert "reporting import OK" in result.stdout
+
+
+def test_src_path_top_level_daus_md_dshap_import_works() -> None:
+    result = run_python(
+        """
+        import sys
+        sys.path.insert(0, "src")
+        import daus
+
+        required = [
+            "DynamicShapleyTask",
+            "ShapleyContributionMatrix",
+            "DynamicShapleyResult",
+            "DynamicShapleyCache",
+            "calculate_dynamic_shapley_matrix",
+        ]
+        missing = [name for name in required if not hasattr(daus, name)]
+        if missing:
+            raise SystemExit(f"Missing DAUS exports: {missing}")
+        print("daus MD-DShap import OK")
+        """
+    )
+
+    assert "daus MD-DShap import OK" in result.stdout

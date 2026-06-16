@@ -99,9 +99,10 @@ measured_shuyuan_cost = base_shuyuan
                       * quality_adjustment_factor
 ```
 
-`base_shuyuan` must be non-negative. `scenario_coefficient` must be within
-`[0.1, 1.9]`. `quality_adjustment_factor` must be positive. Compliance risk
-must not be used as a pricing multiplier.
+`base_shuyuan` must be non-negative. `scenario_coefficient` must be positive.
+The allocation contract does not impose a product-range cap; scenario governance
+may define recommended ranges outside this schema. `quality_adjustment_factor`
+must be positive. Compliance risk must not be used as a pricing multiplier.
 
 The old `clinical_value_weight * model_contribution_weight * scarcity_weight`
 helper behavior is retained only as deprecated Shuyuan-named helpers inside
@@ -150,6 +151,14 @@ marginal contribution values and must return input-insufficient /
 `not_applicable` when those inputs are missing. Shapley must not fabricate
 results from generic participant-level utility scores and must not be described
 as the final signed contract split.
+
+MD-DShap is an upstream DAUS strategy, not a new allocation engine. When
+`algorithm_strategy = md_dshap` is selected and explicit task-level utility
+evidence is available, DAUS/adapters aggregate the participant-by-task matrix
+into the existing `AllocationScheme(... allocator_type="shapley",
+marginal_contributions=...)` input. Allocation still only distributes the
+prepared marginal contribution values; it does not build, cache, or update the
+matrix.
 
 Contract-ratio allocation is a separate simulation scheme. Final formal
 allocation may include negotiation results, authorization scope, fixed service

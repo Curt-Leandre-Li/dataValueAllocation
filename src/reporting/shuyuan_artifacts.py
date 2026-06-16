@@ -309,6 +309,7 @@ def render_daus_explanation_section(bundle: ShuyuanReportingBundle) -> list[str]
         f"- status: {getattr(daus_result, 'status', '')}",
         f"- calculation_mode: {getattr(daus_result, 'calculation_mode', '')}",
         f"- used_shapley: {_format_value(getattr(daus_result, 'used_shapley', False))}",
+        f"- algorithm_strategy: {getattr(daus_result, 'algorithm_strategy', 'legacy')}",
         f"- evidence_basis: {source_basis}",
         f"- measured_status: {measured_status}",
         f"- total_daus_score: {_format_value(getattr(daus_result, 'total_daus_score', ''))}",
@@ -329,6 +330,24 @@ def render_daus_explanation_section(bundle: ShuyuanReportingBundle) -> list[str]
             f"{_format_value(getattr(vector, 'contribution_share', ''))} | "
             f"{getattr(vector, 'contribution_source_type', '')} | "
             f"{_format_value(getattr(vector, 'confidence_level', ''))} |"
+        )
+    dynamic_result = getattr(daus_result, "dynamic_shapley_result", None)
+    if dynamic_result is not None:
+        matrix = getattr(dynamic_result, "matrix", None)
+        task_ids = tuple(getattr(matrix, "task_ids", ())) if matrix is not None else ()
+        lines.extend(
+            (
+                "",
+                "MD-DShap matrix summary:",
+                f"- status: {getattr(dynamic_result, 'status', '')}",
+                f"- task_count: {_format_value(len(task_ids))}",
+                "- updated_task_ids: "
+                f"{', '.join(getattr(dynamic_result, 'updated_task_ids', ())) or 'none'}",
+                "- unchanged_task_ids: "
+                f"{', '.join(getattr(dynamic_result, 'unchanged_task_ids', ())) or 'none'}",
+                f"- cache_hits: {_format_value(getattr(dynamic_result, 'cache_hits', 0))}",
+                f"- cache_misses: {_format_value(getattr(dynamic_result, 'cache_misses', 0))}",
+            )
         )
     assumptions = tuple(getattr(daus_result, "assumptions", ()))
     if assumptions:
@@ -487,6 +506,20 @@ def _collect_assumptions(
             for record in getattr(bundle.daus_result, "audit_records", ())
             if getattr(record, "message", "")
         )
+        dynamic_result = getattr(bundle.daus_result, "dynamic_shapley_result", None)
+        if dynamic_result is not None:
+            assumptions.append(
+                ReportAssumption(
+                    category="md_dshap",
+                    text=(
+                        "MD-DShap matrix summary: "
+                        f"status={getattr(dynamic_result, 'status', '')}, "
+                        f"updated={','.join(getattr(dynamic_result, 'updated_task_ids', ())) or 'none'}, "
+                        f"reused={','.join(getattr(dynamic_result, 'unchanged_task_ids', ())) or 'none'}"
+                    ),
+                    source_type=daus_source_type,
+                )
+            )
     return tuple(assumptions)
 
 

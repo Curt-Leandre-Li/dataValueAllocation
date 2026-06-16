@@ -150,6 +150,11 @@ DAUS outputs:
 - `daus_score` for each participant;
 - normalized contribution share for each participant;
 - whether Shapley/marginal contribution calculation was used;
+- the selected contribution algorithm strategy, currently `legacy` or
+  `md_dshap`;
+- when `md_dshap` is supplied, the maintained participant-by-task contribution
+  matrix summary, aggregated contribution values, cache/update diagnostics, and
+  audit records;
 - whether the basis is measured, expert-estimated, contract-agreed, or
   simulated;
 - assumptions;
@@ -166,12 +171,16 @@ decision and not a signed revenue contract.
 4. Calculate each participant's adjusted utility.
 5. Build the data-asset coalition `S`.
 6. Calculate coalition utility using the DAUS utility function.
-7. If model/field contribution data is available and Shapley is enabled, compute
-   marginal contribution over the DAUS utility function.
-8. Otherwise use deterministic adjusted-utility contribution mode and mark the
+7. If `algorithm_strategy = md_dshap` and Shapley is enabled, consume explicit
+   task-level utility evidence and maintain a participant-by-task Shapley
+   matrix.
+8. If model/field contribution data is available and Shapley is enabled under
+   the legacy strategy, compute marginal contribution over the DAUS utility
+   function.
+9. Otherwise use deterministic adjusted-utility contribution mode and mark the
    result as simulation/expert-supported where appropriate.
-9. Normalize DAUS scores into contribution shares.
-10. Emit audit records and assumptions.
+10. Normalize DAUS scores into contribution shares.
+11. Emit audit records and assumptions.
 
 For dataValueAllocation compatibility, deprecated aliases may still expose the
 old field name `adjusted_shuyuan`. New Core callers should use
@@ -227,6 +236,37 @@ DAUS may use Shapley only when field/model contribution evidence is present.
 When that evidence is absent, DAUS must not fabricate a Shapley result. It may
   produce a deterministic adjusted-utility contribution result and mark the basis
 as expert estimate, contract agreement, or simulation.
+
+## Dynamic Shapley Matrix Strategy
+
+The `md_dshap` strategy is a D-Shap-inspired exact-local matrix +
+affected-block update implementation of the Medical Data Unit Dynamic Shapley
+Matrix adapter over the domain-neutral DAUS Core. Core names remain generic:
+`DynamicShapleyTask`, `ShapleyContributionMatrix`, `DynamicShapleyResult`, and
+`DynamicShapleyCache`.
+
+The strategy consumes explicit task-level utility values and writes a matrix:
+
+```text
+participant_or_data_unit x task -> Shapley contribution
+```
+
+Each task declares its local participant support. Exact Shapley is computed only
+inside that support set, then assembled into the full matrix with zero values
+for unsupported participants. Task weights aggregate matrix columns into the
+prepared marginal contribution mapping consumed by allocation simulation.
+
+The current MVP does not implement task interpolation, self-valuation, model
+training, model-induced distance, or external model calls. It uses auditable
+exact-local matrix maintenance, cache reuse, and affected-column updates only.
+Exact-local support is capped per task to avoid unbounded coalition
+enumeration; larger local games are rejected instead of being enumerated
+silently.
+
+If `algorithm_strategy = md_dshap` is selected but task-level utility evidence
+is missing, DAUS returns input-insufficient / `not_applicable`. It must not
+derive a dynamic Shapley matrix from participant-level `model_utility_score`,
+metadata, source type, quality score, or frontend state.
 
 ## With Model Contribution Data
 

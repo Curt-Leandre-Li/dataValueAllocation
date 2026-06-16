@@ -30,6 +30,7 @@ export type AllocationSimulationRequest = {
     shuyuan_contribution: number;
     contract_ratio?: number;
   }[];
+  algorithm_strategy?: "legacy" | "md_dshap";
 };
 
 export type AllocationSimulationResponse = {
@@ -59,6 +60,9 @@ export type AllocationSimulationResponse = {
       raw_contribution: string;
       normalized_share: string;
       allocated_amount: string;
+      contribution_source_type?: string;
+      contribution_source_label?: string;
+      source_assumption?: string;
     }[];
   }[];
   diagnostics: Record<string, unknown>;

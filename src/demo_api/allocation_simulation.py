@@ -11,6 +11,16 @@ from allocation.simulation import (
     AllocationSimulationRequest,
     run_allocation_simulation,
 )
+from daus import (
+    ALGORITHM_STRATEGY_LEGACY,
+    ALGORITHM_STRATEGY_MD_DSHAP,
+    DYNAMIC_SHAPLEY_STATUS_APPLICABLE,
+    calculate_dynamic_shapley_matrix,
+)
+from daus_adapters import (
+    MDDShapTaskEvidence,
+    md_dshap_task_evidence_to_dynamic_task,
+)
 
 
 LOCAL_DEMO_DISCLOSURE = "local_demo_api_only_no_real_patient_data"
@@ -33,6 +43,7 @@ def simulate_allocation(payload: Mapping[str, Any]) -> dict[str, Any]:
     participants_payload = _require_sequence(payload.get("participants"), "participants")
     if not participants_payload:
         raise ValueError("participants must include at least one item.")
+    algorithm_strategy = _algorithm_strategy(payload.get("algorithm_strategy"))
 
     selected_shuyuan_cost = sum(_item_shuyuan_cost(item) for item in selected_items)
     total_shuyuan = selected_shuyuan_cost * Decimal(record_count)
@@ -45,7 +56,11 @@ def simulate_allocation(payload: Mapping[str, Any]) -> dict[str, Any]:
         _participant_input(participant)
         for participant in participants_payload
     )
-    schemes = _allocation_schemes(participants_payload)
+    schemes, md_dshap_diagnostics = _allocation_schemes(
+        participants_payload,
+        algorithm_strategy=algorithm_strategy,
+        md_dshap_tasks_payload=payload.get("md_dshap_tasks"),
+    )
     result = run_allocation_simulation(
         AllocationSimulationRequest(
             participant_inputs=participant_inputs,
@@ -83,13 +98,78 @@ def simulate_allocation(payload: Mapping[str, Any]) -> dict[str, Any]:
         "diagnostics": {
             "api_boundary": "local_demo_api",
             "data_disclosure": LOCAL_DEMO_DISCLOSURE,
+            "algorithm_strategy": algorithm_strategy,
+            "md_dshap": md_dshap_diagnostics,
         },
         "data_disclosure": LOCAL_DEMO_DISCLOSURE,
     }
 
 
-def _allocation_schemes(participants: Sequence[object]) -> tuple[AllocationScheme, ...]:
+def _allocation_schemes(
+    participants: Sequence[object],
+    *,
+    algorithm_strategy: str,
+    md_dshap_tasks_payload: object,
+) -> tuple[tuple[AllocationScheme, ...], dict[str, object]]:
     contract_ratios = _contract_ratios(participants)
+    participant_ids = tuple(
+        _require_text(
+            _require_mapping(participant, "participant").get("participant_id"),
+            "participant_id",
+        )
+        for participant in participants
+    )
+    shapley_marginal_contributions: dict[str, Decimal] | None = None
+    md_dshap_diagnostics: dict[str, object] = {
+        "status": "not_requested",
+        "task_count": 0,
+        "updated_task_ids": [],
+        "unchanged_task_ids": [],
+        "cache_hits": 0,
+    }
+    shapley_assumptions = (
+        "Requires explicit field-level marginal contribution inputs.",
+    )
+    if algorithm_strategy == ALGORITHM_STRATEGY_MD_DSHAP:
+        task_evidence = _md_dshap_task_evidence(
+            md_dshap_tasks_payload,
+            participant_ids=participant_ids,
+        )
+        if task_evidence:
+            dynamic_result = calculate_dynamic_shapley_matrix(
+                tuple(
+                    md_dshap_task_evidence_to_dynamic_task(evidence)
+                    for evidence in task_evidence
+                ),
+                participant_ids=participant_ids,
+                algorithm_strategy=ALGORITHM_STRATEGY_MD_DSHAP,
+            )
+            md_dshap_diagnostics = {
+                "status": dynamic_result.status,
+                "task_count": len(task_evidence),
+                "updated_task_ids": list(dynamic_result.updated_task_ids),
+                "unchanged_task_ids": list(dynamic_result.unchanged_task_ids),
+                "cache_hits": dynamic_result.cache_hits,
+            }
+            if dynamic_result.status == DYNAMIC_SHAPLEY_STATUS_APPLICABLE:
+                shapley_marginal_contributions = dict(
+                    dynamic_result.aggregated_contributions
+                )
+                shapley_assumptions = (
+                    "MD-DShap used explicit task-level utility evidence from the local demo request.",
+                    "Contribution values are simulated demo inputs, not measured hospital integration data.",
+                )
+        else:
+            md_dshap_diagnostics = {
+                "status": "input_insufficient",
+                "task_count": 0,
+                "updated_task_ids": [],
+                "unchanged_task_ids": [],
+                "cache_hits": 0,
+            }
+            shapley_assumptions = (
+                "MD-DShap was requested but no explicit task-level utility evidence was supplied.",
+            )
     schemes = [
         AllocationScheme(
             scheme_id="weighted_contribution",
@@ -99,9 +179,14 @@ def _allocation_schemes(participants: Sequence[object]) -> tuple[AllocationSchem
         ),
         AllocationScheme(
             scheme_id="shapley_simulation",
-            scheme_name="Shapley simulation",
+            scheme_name=(
+                "MD-DShap contribution matrix"
+                if shapley_marginal_contributions is not None
+                else "Shapley simulation"
+            ),
             allocator_type="shapley",
-            assumptions=("Requires explicit field-level marginal contribution inputs.",),
+            marginal_contributions=shapley_marginal_contributions,
+            assumptions=shapley_assumptions,
         ),
     ]
     if contract_ratios:
@@ -115,7 +200,81 @@ def _allocation_schemes(participants: Sequence[object]) -> tuple[AllocationSchem
                 assumptions=("Uses explicit local demo contract ratios.",),
             ),
         )
-    return tuple(schemes)
+    return tuple(schemes), md_dshap_diagnostics
+
+
+def _algorithm_strategy(value: object) -> str:
+    if value is None:
+        return ALGORITHM_STRATEGY_LEGACY
+    strategy = _require_text(value, "algorithm_strategy")
+    if strategy not in {ALGORITHM_STRATEGY_LEGACY, ALGORITHM_STRATEGY_MD_DSHAP}:
+        raise ValueError("algorithm_strategy must be legacy or md_dshap.")
+    return strategy
+
+
+def _md_dshap_task_evidence(
+    value: object,
+    *,
+    participant_ids: tuple[str, ...],
+) -> tuple[MDDShapTaskEvidence, ...]:
+    if value is None:
+        return ()
+    tasks = _require_sequence(value, "md_dshap_tasks")
+    evidence_items: list[MDDShapTaskEvidence] = []
+    for task in tasks:
+        task_mapping = _require_mapping(task, "md_dshap_task")
+        task_participant_ids = tuple(
+            _require_text(participant_id, "participant_id")
+            for participant_id in _require_sequence(
+                task_mapping.get("participant_ids"),
+                "participant_ids",
+            )
+        )
+        unknown = sorted(set(task_participant_ids) - set(participant_ids))
+        if unknown:
+            raise ValueError(f"md_dshap task contains unknown participants: {unknown}.")
+        evidence_items.append(
+            MDDShapTaskEvidence(
+                task_id=_require_text(task_mapping.get("task_id"), "task_id"),
+                task_label=_optional_text(
+                    task_mapping.get("task_label"),
+                    "task_label",
+                ),
+                participant_ids=task_participant_ids,
+                utility_by_coalition=_utility_by_coalition(
+                    task_mapping.get("utility_by_coalition")
+                ),
+                task_weight=_require_non_negative_decimal(
+                    task_mapping.get("task_weight", "1"),
+                    "task_weight",
+                ),
+                contribution_source_type="simulation",
+                evidence="local demo MD-DShap task utility evidence",
+                assumptions=(
+                    "Local demo request supplied task-level utility values.",
+                ),
+            )
+        )
+    return tuple(evidence_items)
+
+
+def _utility_by_coalition(value: object) -> dict[tuple[str, ...], Decimal]:
+    rows = _require_sequence(value, "utility_by_coalition")
+    utilities: dict[tuple[str, ...], Decimal] = {}
+    for row in rows:
+        row_mapping = _require_mapping(row, "utility_by_coalition_row")
+        coalition = tuple(
+            _require_text(participant_id, "participant_id")
+            for participant_id in _require_sequence(
+                row_mapping.get("coalition"),
+                "coalition",
+            )
+        )
+        utilities[coalition] = _require_non_negative_decimal(
+            row_mapping.get("utility"),
+            "utility",
+        )
+    return utilities
 
 
 def _contract_ratios(participants: Sequence[object]) -> dict[str, Decimal]:

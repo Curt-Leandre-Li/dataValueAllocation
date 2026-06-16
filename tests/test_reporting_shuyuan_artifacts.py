@@ -25,6 +25,15 @@ from allocation import (
     ParticipantSchemeAllocation,
     ServiceFeeAllocation,
 )
+from daus import (
+    ALGORITHM_STRATEGY_MD_DSHAP,
+    ContributionSignal,
+    ContributionSubject,
+    DAUSUtilityConfig,
+    DynamicShapleyTask,
+    UtilityComputationInput,
+    calculate_daus,
+)
 from quality_assessment import (
     QUALITY_FACTOR_60_70_ASSUMPTION,
     PRIMARY_DIMENSIONS,
@@ -272,6 +281,46 @@ def reporting_bundle() -> ShuyuanReportingBundle:
     )
 
 
+def md_dshap_daus_result():
+    task = DynamicShapleyTask(
+        task_id="oncology_task",
+        task_label="Oncology task",
+        participant_ids=("source-alpha", "source-beta"),
+        utility_by_coalition={
+            (): Decimal("0"),
+            ("source-alpha",): Decimal("12"),
+            ("source-beta",): Decimal("4"),
+            ("source-alpha", "source-beta"): Decimal("16"),
+        },
+        source_type="simulation",
+        evidence="reporting MD-DShap fixture",
+    )
+    return calculate_daus(
+        (
+            daus_input("source-alpha", "Source Alpha"),
+            daus_input("source-beta", "Source Beta"),
+        ),
+        DAUSUtilityConfig(algorithm_strategy=ALGORITHM_STRATEGY_MD_DSHAP),
+        dynamic_shapley_tasks=(task,),
+    )
+
+
+def daus_input(participant_id: str, label: str) -> UtilityComputationInput:
+    return UtilityComputationInput(
+        subject=ContributionSubject(subject_id=participant_id, label=label),
+        measured_contribution_units=Decimal("1"),
+        adjustment_signals=(
+            ContributionSignal("quality", Decimal("100"), "simulation", Decimal("0.8"), "fixture"),
+            ContributionSignal("coverage", Decimal("100"), "simulation", Decimal("0.8"), "fixture"),
+            ContributionSignal("scarcity", Decimal("100"), "simulation", Decimal("0.8"), "fixture"),
+            ContributionSignal("sample", Decimal("100"), "simulation", Decimal("0.8"), "fixture"),
+        ),
+        contribution_source_type="simulation",
+        confidence_level=Decimal("0.8"),
+        evidence="reporting DAUS fixture",
+    )
+
+
 def test_shuyuan_reporting_bundle_generates_all_required_artifacts(
     tmp_path: Path,
 ) -> None:
@@ -410,6 +459,41 @@ def test_compliance_summary_is_not_legal_certification(tmp_path: Path) -> None:
     assert "legal approval" not in summary
     assert "regulatory approval" not in summary
     assert "final compliance determination" not in summary
+
+
+def test_reporting_discloses_supplied_md_dshap_result_without_recomputing(
+    tmp_path: Path,
+) -> None:
+    bundle = reporting_bundle()
+    bundle = ShuyuanReportingBundle(
+        run=bundle.run,
+        allocation_result=bundle.allocation_result,
+        quality_result=bundle.quality_result,
+        shuyuan_measurement_results=bundle.shuyuan_measurement_results,
+        allocation_simulation_result=bundle.allocation_simulation_result,
+        daus_result=md_dshap_daus_result(),
+        selected_scheme_id=bundle.selected_scheme_id,
+        quality_report_fields=bundle.quality_report_fields,
+        assumptions=bundle.assumptions,
+    )
+
+    manifest = write_shuyuan_reporting_artifacts(bundle, tmp_path)
+    report = manifest.artifact_paths[
+        "allocation_confirmation_statement.md"
+    ].read_text(encoding="utf-8")
+    assumptions = json.loads(
+        manifest.artifact_paths["assumptions.json"].read_text(encoding="utf-8")
+    )
+
+    assert "algorithm_strategy: md_dshap" in report
+    assert "MD-DShap matrix summary" in report
+    assert "task_count: 1" in report
+    assert "cache_hits:" in report
+    assert any(
+        item["category"] == "md_dshap"
+        for item in assumptions["assumptions"]
+    )
+    assert "recomput" not in report.lower()
 
 
 def test_assumptions_json_and_audit_log_are_explicit_and_deterministic(

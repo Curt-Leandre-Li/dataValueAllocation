@@ -140,12 +140,19 @@ section. The section discloses:
 - DAUS score;
 - contribution share;
 - whether Shapley/marginal contribution calculation was used;
+- the supplied algorithm strategy, including `md_dshap` when present;
+- supplied MD-DShap matrix metadata such as task count, updated task ids,
+  unchanged task ids, cache hits, cache misses, and audit notes;
 - whether the evidence is measured, expert-estimated, contract-agreed, or
   simulated;
 - assumptions and audit notes.
 
 The section must state that DAUS is negotiation and simulation support. It is
 not final price adjudication or a signed contract split.
+
+Reporting must not construct MD-DShap tasks, recompute matrix columns, infer
+cache state, or turn missing task evidence into a Shapley result. It only
+renders the public DAUS result object supplied by upstream code.
 
 Required full-process audit log event types:
 
