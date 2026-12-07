@@ -11,6 +11,11 @@ from .participant_resolver import AllocationParticipant
 class CoalitionUtilityFunction(ABC):
     """Interface for the coalition utility function v(S)."""
 
+    @property
+    def is_additive(self) -> bool:
+        """Declare v(S) = v(empty) + sum of singleton gains, so Shapley values need no enumeration."""
+        return False
+
     @abstractmethod
     def evaluate(self, participant_ids: Collection[str]) -> float:
         """
@@ -43,6 +48,10 @@ class AdditiveModelUtilityFunction(CoalitionUtilityFunction):
     """Coalition utility backed only by prepared participant utility scores."""
 
     utility_by_participant: dict[str, float] = field(default_factory=dict)
+
+    @property
+    def is_additive(self) -> bool:
+        return True
 
     def evaluate(self, participant_ids: Collection[str]) -> float:
         return sum(

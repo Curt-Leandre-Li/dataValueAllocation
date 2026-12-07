@@ -88,6 +88,15 @@ class ShapleyAllocator(BaseAllocator):
         if participant_count == 0:
             return {}
 
+        if utility_function.is_additive:
+            # For an additive game every marginal gain of i equals v({i}) - v(empty),
+            # so the exact Shapley value needs n + 1 evaluations instead of n * 2^n.
+            empty_value = utility_function.evaluate(set())
+            return {
+                participant_id: utility_function.evaluate({participant_id}) - empty_value
+                for participant_id in participant_ids
+            }
+
         denominator = factorial(participant_count)
         raw_contributions: dict[str, float] = {}
         for participant_id in participant_ids:

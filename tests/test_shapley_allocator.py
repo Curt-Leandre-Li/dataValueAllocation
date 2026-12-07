@@ -219,3 +219,54 @@ def test_output_order_matches_participant_resolution_order() -> None:
         "b",
         "a",
     ]
+
+
+class CountingUtilityFunction(CoalitionUtilityFunction):
+    def __init__(self, utility_by_participant: dict[str, float], is_additive: bool) -> None:
+        self.utility_by_participant = utility_by_participant
+        self._is_additive = is_additive
+        self.evaluations = 0
+
+    @property
+    def is_additive(self) -> bool:
+        return self._is_additive
+
+    def evaluate(self, participant_ids: Collection[str]) -> float:
+        self.evaluations += 1
+        return sum(self.utility_by_participant[participant_id] for participant_id in participant_ids)
+
+
+def _counting_input(utility_function: CountingUtilityFunction) -> ShapleyAllocationInput:
+    participants = tuple(participant(participant_id) for participant_id in utility_function.utility_by_participant)
+    return ShapleyAllocationInput(
+        contribution_inputs=ContributionInputBatch(),
+        participant_resolution=ParticipantResolutionResult(participants=participants),
+        utility_function=utility_function,
+    )
+
+
+def test_declared_additive_utility_skips_coalition_enumeration() -> None:
+    utilities = {"a": 1.5, "b": 4.0, "c": 0.0, "d": 2.5, "e": 7.0, "f": 3.0}
+    additive = CountingUtilityFunction(utilities, is_additive=True)
+    enumerated = CountingUtilityFunction(utilities, is_additive=False)
+
+    fast = ShapleyAllocator().compute_raw_contributions(_counting_input(additive))
+    exact = ShapleyAllocator().compute_raw_contributions(_counting_input(enumerated))
+
+    participant_count = len(utilities)
+    assert additive.evaluations == participant_count + 1
+    assert enumerated.evaluations == participant_count * 2 ** participant_count
+    assert fast.keys() == exact.keys()
+    for participant_id in utilities:
+        assert fast[participant_id] == pytest.approx(exact[participant_id])
+        assert fast[participant_id] == pytest.approx(utilities[participant_id])
+
+
+def test_utility_functions_are_not_additive_unless_declared() -> None:
+    assert MappingUtilityFunction({}).is_additive is False
+
+
+def test_model_utility_builder_declares_additivity() -> None:
+    from allocation.utility_function import AdditiveModelUtilityFunction
+
+    assert AdditiveModelUtilityFunction({"a": 1.0}).is_additive is True
